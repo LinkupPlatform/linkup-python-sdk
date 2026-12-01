@@ -117,6 +117,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,
@@ -136,6 +137,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,
@@ -155,6 +157,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: Literal[False] | None = None,
         timeout: float | None = None,
@@ -174,6 +177,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: Literal[True],
         timeout: float | None = None,
@@ -193,6 +197,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,
@@ -213,6 +218,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,
@@ -248,6 +254,8 @@ class LinkupClient:
             exclude_domains: If you want to exclude specific domains from your search.
             include_domains: If you want the search to only return results from certain domains.
             max_results: The maximum number of results to return.
+            max_tokens_per_snippet: A best-effort upper bound on the approximate number of tokens
+                returned per snippet.
             include_inline_citations: If output_type is "sourcedAnswer", indicate whether the
                 answer should include inline citations.
             include_sources: If output_type is "structured", indicate whether the answer should
@@ -289,6 +297,7 @@ class LinkupClient:
             exclude_domains=exclude_domains,
             include_domains=include_domains,
             max_results=max_results,
+            max_tokens_per_snippet=max_tokens_per_snippet,
             include_inline_citations=include_inline_citations,
             include_sources=include_sources,
         )
@@ -320,6 +329,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
@@ -339,6 +349,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
@@ -358,6 +369,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: Literal[False] | None = None,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
@@ -377,6 +389,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: Literal[True],
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
@@ -396,6 +409,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
@@ -416,6 +430,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
@@ -451,6 +466,8 @@ class LinkupClient:
             exclude_domains: If you want to exclude specific domains from your search.
             include_domains: If you want the search to only return results from certain domains.
             max_results: The maximum number of results to return.
+            max_tokens_per_snippet: A best-effort upper bound on the approximate number of tokens
+                returned per snippet.
             include_inline_citations: If output_type is "sourcedAnswer", indicate whether the
                 answer should include inline citations.
             include_sources: If output_type is "structured", indicate whether the answer should
@@ -492,6 +509,7 @@ class LinkupClient:
             exclude_domains=exclude_domains,
             include_domains=include_domains,
             max_results=max_results,
+            max_tokens_per_snippet=max_tokens_per_snippet,
             include_inline_citations=include_inline_citations,
             include_sources=include_sources,
         )
@@ -1537,6 +1555,7 @@ class LinkupClient:
         exclude_domains: list[str] | None,
         include_domains: list[str] | None,
         max_results: int | None,
+        max_tokens_per_snippet: int | None,
         include_inline_citations: bool | None,
         include_sources: bool | None,
     ) -> dict[str, str | bool | int | list[str]]:
@@ -1570,6 +1589,8 @@ class LinkupClient:
             params["includeDomains"] = include_domains
         if max_results is not None:
             params["maxResults"] = max_results
+        if max_tokens_per_snippet is not None:
+            params["maxTokensPerSnippet"] = max_tokens_per_snippet
         if include_inline_citations is not None:
             params["includeInlineCitations"] = include_inline_citations
         if include_sources is not None:
@@ -1684,6 +1705,7 @@ class LinkupClient:
                             exclude_domains=task.exclude_domains,
                             include_domains=task.include_domains,
                             max_results=task.max_results,
+                            max_tokens_per_snippet=task.max_tokens_per_snippet,
                             include_inline_citations=task.include_inline_citations,
                             include_sources=task.include_sources,
                         ),

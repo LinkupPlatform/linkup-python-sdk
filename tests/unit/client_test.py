@@ -73,6 +73,7 @@ test_search_parameters = [
             "exclude_domains": ["excluded.com"],
             "include_domains": ["example.com", "example.org"],
             "max_results": 10,
+            "max_tokens_per_snippet": 128,
             "include_inline_citations": True,
             "include_sources": True,
         },
@@ -86,6 +87,7 @@ test_search_parameters = [
             "excludeDomains": ["excluded.com"],
             "includeDomains": ["example.com", "example.org"],
             "maxResults": 10,
+            "maxTokensPerSnippet": 128,
             "includeInlineCitations": True,
             "includeSources": True,
         },
@@ -1298,6 +1300,7 @@ def test_create_tasks(mocker: MockerFixture, client: linkup.Client) -> None:
                 depth="flash",
                 output_type="structured",
                 structured_output_schema=Company,
+                max_tokens_per_snippet=128,
             ),
             linkup.FetchTaskInput(
                 url="https://example.com",
@@ -1321,6 +1324,7 @@ def test_create_tasks(mocker: MockerFixture, client: linkup.Client) -> None:
                     "depth": "flash",
                     "outputType": "structured",
                     "structuredOutputSchema": json.dumps(Company.model_json_schema()),
+                    "maxTokensPerSnippet": 128,
                 },
             },
             {
