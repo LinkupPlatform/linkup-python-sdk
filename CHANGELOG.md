@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.25.0 (2026-12-01)
+
+### Features
+
+- Add snippet token limit support
+  ([#98](https://github.com/LinkupPlatform/linkup-python-sdk/pull/98),
+  [`0dc8420`](https://github.com/LinkupPlatform/linkup-python-sdk/commit/0dc8420bbab9d836b51387f503ffb8666511cba8))
+
+
 ## v0.24.1 (2026-11-13)
 
 ### Bug Fixes
