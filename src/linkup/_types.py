@@ -148,6 +148,7 @@ class LinkupSearchTaskInput(_LinkupBaseModel):
         exclude_domains: Domains to exclude from the search, if any.
         include_domains: Domains to restrict the search to, if any.
         max_results: The maximum number of search results requested, if any.
+        max_tokens_per_snippet: The approximate maximum number of tokens per snippet, if any.
         include_inline_citations: Whether inline citations should be included.
         include_sources: Whether sources should be included for structured output.
         structured_output_schema: The structured output schema, if any.
@@ -168,6 +169,9 @@ class LinkupSearchTaskInput(_LinkupBaseModel):
         default=None, validation_alias="includeDomains"
     )
     max_results: int | None = pydantic.Field(default=None, validation_alias="maxResults")
+    max_tokens_per_snippet: int | None = pydantic.Field(
+        default=None, validation_alias="maxTokensPerSnippet"
+    )
     include_inline_citations: bool | None = pydantic.Field(
         default=None, validation_alias="includeInlineCitations"
     )
