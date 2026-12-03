@@ -649,6 +649,40 @@ async def test_async_search_error(
     request_mock.assert_called_once()
 
 
+_UNEXPECTED_ERROR_BODIES = [
+    b"<html>Bad Gateway</html>",
+    b"",
+    b"Bad Gateway",
+    b"null",
+    b"[]",
+    b'{"message": "upstream unavailable"}',
+    b'{"error": "upstream unavailable"}',
+    b'{"error": null}',
+    b'{"error": {"message": "upstream unavailable"}}',
+]
+
+
+@pytest.mark.parametrize("body", _UNEXPECTED_ERROR_BODIES)
+def test_unexpected_error_response(
+    body: bytes, mocker: MockerFixture, client: linkup.Client
+) -> None:
+    mocker.patch("httpx.Client.request", return_value=httpx.Response(502, content=body))
+
+    with pytest.raises(linkup.UnknownError, match="502"):
+        client.search(query="test", depth="standard", output_type="searchResults")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", _UNEXPECTED_ERROR_BODIES)
+async def test_async_unexpected_error_response(
+    body: bytes, mocker: MockerFixture, client: linkup.Client
+) -> None:
+    mocker.patch("httpx.AsyncClient.request", return_value=httpx.Response(502, content=body))
+
+    with pytest.raises(linkup.UnknownError, match="502"):
+        await client.async_search(query="test", depth="standard", output_type="searchResults")
+
+
 def test_search_timeout(
     mocker: MockerFixture,
     client: linkup.Client,
