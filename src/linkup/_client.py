@@ -117,6 +117,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,
@@ -136,6 +137,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,
@@ -155,6 +157,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: Literal[False] | None = None,
         timeout: float | None = None,
@@ -174,6 +177,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: Literal[True],
         timeout: float | None = None,
@@ -193,6 +197,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,
@@ -213,6 +218,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,
@@ -248,6 +254,8 @@ class LinkupClient:
             exclude_domains: If you want to exclude specific domains from your search.
             include_domains: If you want the search to only return results from certain domains.
             max_results: The maximum number of results to return.
+            max_tokens_per_snippet: A best-effort upper bound on the approximate number of tokens
+                returned per snippet.
             include_inline_citations: If output_type is "sourcedAnswer", indicate whether the
                 answer should include inline citations.
             include_sources: If output_type is "structured", indicate whether the answer should
@@ -289,6 +297,7 @@ class LinkupClient:
             exclude_domains=exclude_domains,
             include_domains=include_domains,
             max_results=max_results,
+            max_tokens_per_snippet=max_tokens_per_snippet,
             include_inline_citations=include_inline_citations,
             include_sources=include_sources,
         )
@@ -320,9 +329,10 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
-        timeout: float | None = None,
+        timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
     ) -> LinkupSearchResults: ...
 
     @overload
@@ -339,9 +349,10 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
-        timeout: float | None = None,
+        timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
     ) -> LinkupSourcedAnswer: ...
 
     @overload
@@ -358,9 +369,10 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: Literal[False] | None = None,
-        timeout: float | None = None,
+        timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
     ) -> JSONObject: ...
 
     @overload
@@ -377,9 +389,10 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: Literal[True],
-        timeout: float | None = None,
+        timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
     ) -> LinkupSearchStructuredResponse: ...
 
     @overload
@@ -396,9 +409,10 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
-        timeout: float | None = None,
+        timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
     ) -> (
         LinkupSearchResults | LinkupSourcedAnswer | JSONObject | LinkupSearchStructuredResponse
     ): ...
@@ -416,9 +430,10 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
+        max_tokens_per_snippet: int | None = None,
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
-        timeout: float | None = None,
+        timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
     ) -> LinkupSearchResults | LinkupSourcedAnswer | JSONObject | LinkupSearchStructuredResponse:
         """Asynchronously perform a web search using the Linkup API /search endpoint.
 
@@ -451,6 +466,8 @@ class LinkupClient:
             exclude_domains: If you want to exclude specific domains from your search.
             include_domains: If you want the search to only return results from certain domains.
             max_results: The maximum number of results to return.
+            max_tokens_per_snippet: A best-effort upper bound on the approximate number of tokens
+                returned per snippet.
             include_inline_citations: If output_type is "sourcedAnswer", indicate whether the
                 answer should include inline citations.
             include_sources: If output_type is "structured", indicate whether the answer should
@@ -492,6 +509,7 @@ class LinkupClient:
             exclude_domains=exclude_domains,
             include_domains=include_domains,
             max_results=max_results,
+            max_tokens_per_snippet=max_tokens_per_snippet,
             include_inline_citations=include_inline_citations,
             include_sources=include_sources,
         )
@@ -597,7 +615,7 @@ class LinkupClient:
         to_date: datetime.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
-        timeout: float | None = None,
+        timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
     ) -> LinkupResearchTask:
         """Asynchronously create a research task using the Linkup API /research endpoint.
 
@@ -712,7 +730,7 @@ class LinkupClient:
         page_size: int | None = None,
         sort_by: Literal["createdAt", "updatedAt"] | None = None,
         sort_direction: Literal["asc", "desc"] | None = None,
-        timeout: float | None = None,
+        timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
     ) -> LinkupResearchTasksPage:
         """Asynchronously list research tasks for the authenticated organization.
 
@@ -776,7 +794,9 @@ class LinkupClient:
         return self._parse_research_task(response.json())
 
     async def async_get_research(
-        self, research_id: str, timeout: float | None = None
+        self,
+        research_id: str,
+        timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
     ) -> LinkupResearchTask:
         """Asynchronously retrieve a single research task by identifier.
 
@@ -840,7 +860,9 @@ class LinkupClient:
         return [self._parse_task(task) for task in response_data]
 
     async def async_create_tasks(
-        self, tasks: list[LinkupTaskInput], timeout: float | None = None
+        self,
+        tasks: list[LinkupTaskInput],
+        timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
     ) -> list[LinkupTask]:
         """Asynchronously create a mixed batch of search, fetch, and research tasks.
 
@@ -941,7 +963,7 @@ class LinkupClient:
         task_type: Literal["search", "fetch", "research"]
         | list[Literal["search", "fetch", "research"]]
         | None = None,
-        timeout: float | None = None,
+        timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
     ) -> LinkupTasksPage:
         """Asynchronously list tasks for the authenticated organization.
 
@@ -1009,7 +1031,11 @@ class LinkupClient:
 
         return self._parse_task(cast("dict[str, Any]", response.json()))
 
-    async def async_get_task(self, task_id: str, timeout: float | None = None) -> LinkupTask:
+    async def async_get_task(
+        self,
+        task_id: str,
+        timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
+    ) -> LinkupTask:
         """Asynchronously retrieve a single task by identifier.
 
         Args:
@@ -1117,7 +1143,7 @@ class LinkupClient:
         include_raw_html: bool | None = None,
         render_js: bool | None = None,
         extract_images: bool | None = None,
-        timeout: float | None = None,
+        timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
         include_raw_content: bool | None = None,
         mode: Literal["standard", "pro"] | None = None,
         schema: type[pydantic.BaseModel] | dict[str, Any] | str | None = None,
@@ -1247,7 +1273,7 @@ class LinkupClient:
         *,
         json: dict[str, Any] | list[dict[str, Any]] | None = None,
         params: dict[str, Any] | None = None,
-        timeout: float | None,
+        timeout: float | None,  # ruff: ignore[async-function-with-timeout]
     ) -> httpx.Response:
         try:
             async with httpx.AsyncClient(
@@ -1334,7 +1360,7 @@ class LinkupClient:
         url: str,
         json: dict[str, Any] | list[dict[str, Any]] | None,
         params: dict[str, Any] | None,
-        timeout: float | None,
+        timeout: float | None,  # ruff: ignore[async-function-with-timeout]
     ) -> httpx.Response:
         if self._x402_signer is None:
             raise RuntimeError("x402 signer is not configured")
@@ -1541,6 +1567,7 @@ class LinkupClient:
         exclude_domains: list[str] | None,
         include_domains: list[str] | None,
         max_results: int | None,
+        max_tokens_per_snippet: int | None,
         include_inline_citations: bool | None,
         include_sources: bool | None,
     ) -> dict[str, str | bool | int | list[str]]:
@@ -1574,6 +1601,8 @@ class LinkupClient:
             params["includeDomains"] = include_domains
         if max_results is not None:
             params["maxResults"] = max_results
+        if max_tokens_per_snippet is not None:
+            params["maxTokensPerSnippet"] = max_tokens_per_snippet
         if include_inline_citations is not None:
             params["includeInlineCitations"] = include_inline_citations
         if include_sources is not None:
@@ -1688,6 +1717,7 @@ class LinkupClient:
                             exclude_domains=task.exclude_domains,
                             include_domains=task.include_domains,
                             max_results=task.max_results,
+                            max_tokens_per_snippet=task.max_tokens_per_snippet,
                             include_inline_citations=task.include_inline_citations,
                             include_sources=task.include_sources,
                         ),
