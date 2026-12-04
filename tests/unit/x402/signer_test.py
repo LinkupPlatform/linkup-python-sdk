@@ -3,8 +3,13 @@ import sys
 from types import ModuleType
 from unittest.mock import AsyncMock, MagicMock
 
+import httpx
 import pytest
+from eth_account import Account
+from pytest_mock import MockerFixture
 
+import linkup
+from linkup import x402
 from linkup.x402._signer import LinkupX402Signer, _DefaultX402Signer, create_x402_signer
 
 
@@ -155,3 +160,58 @@ def test_linkup_x402_signer_protocol() -> None:
             return {}
 
     assert isinstance(MySigner(), LinkupX402Signer)
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+@pytest.mark.parametrize("requires_request_url", [False, True])
+@pytest.mark.asyncio
+async def test_default_signer_receives_request_url(
+    mocker: MockerFixture, asynchronous: bool, requires_request_url: bool
+) -> None:
+    handler = mocker.Mock(return_value=({"X-Payment": "signed"}, None))
+
+    def sync_old(
+        _self: object, headers: dict[str, str], body: bytes
+    ) -> tuple[dict[str, str], None]:
+        return handler(headers, body)
+
+    def sync_new(
+        _self: object, headers: dict[str, str], body: bytes, request_url: str
+    ) -> tuple[dict[str, str], None]:
+        return handler(headers, body, request_url)
+
+    async def async_old(
+        _self: object, headers: dict[str, str], body: bytes
+    ) -> tuple[dict[str, str], None]:
+        return handler(headers, body)
+
+    async def async_new(
+        _self: object, headers: dict[str, str], body: bytes, request_url: str
+    ) -> tuple[dict[str, str], None]:
+        return handler(headers, body, request_url)
+
+    mocker.patch(
+        "x402.http.x402HTTPClientSync.handle_402_response",
+        new=sync_new if requires_request_url else sync_old,
+    )
+    mocker.patch(
+        "x402.http.x402HTTPClient.handle_402_response",
+        new=async_new if requires_request_url else async_old,
+    )
+    signer = x402.create_x402_signer(Account.create())
+    client = linkup.Client(x402_signer=signer, base_url="https://example.com/v1")
+    request = httpx.Request("POST", "https://example.com/v1/search")
+    response = httpx.Response(402, request=request, content=b"payment details")
+    success = httpx.Response(200, content=b'{"results": []}')
+    if asynchronous:
+        mocker.patch("httpx.AsyncClient.request", side_effect=[response, success])
+        await client.async_search(query="test", depth="standard", output_type="searchResults")
+    else:
+        mocker.patch("httpx.Client.request", side_effect=[response, success])
+        client.search(query="test", depth="standard", output_type="searchResults")
+
+    expected_args = (dict(response.headers), b"payment details")
+    if requires_request_url:
+        handler.assert_called_once_with(*expected_args, "https://example.com/v1/search")
+    else:
+        handler.assert_called_once_with(*expected_args)

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
+import inspect
+from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
 if TYPE_CHECKING:
     from eth_account.signers.local import LocalAccount
@@ -52,25 +53,42 @@ class _DefaultX402Signer:
         async_client = x402Client()
         register_exact_evm_client(async_client, signer, networks=_NETWORK)
         self._async_http_client = x402HTTPClient(async_client)
+        self._requires_request_url = (
+            "request_url"
+            in inspect.signature(self._sync_http_client.handle_402_response).parameters
+        )
 
     def create_payment_headers(
         self,
         response_headers: dict[str, str],
         response_body: bytes,
+        request_url: str = "",
     ) -> dict[str, str]:
-        payment_headers, _ = self._sync_http_client.handle_402_response(
-            response_headers, response_body
-        )
+        if self._requires_request_url:
+            payment_headers, _ = self._sync_http_client.handle_402_response(
+                response_headers, response_body, request_url
+            )
+        else:
+            # x402 before 2.20 accepted only headers and body.
+            handler = cast("Any", self._sync_http_client.handle_402_response)
+            payment_headers = cast("dict[str, str]", handler(response_headers, response_body)[0])
         return payment_headers
 
     async def async_create_payment_headers(
         self,
         response_headers: dict[str, str],
         response_body: bytes,
+        request_url: str = "",
     ) -> dict[str, str]:
-        payment_headers, _ = await self._async_http_client.handle_402_response(
-            response_headers, response_body
-        )
+        if self._requires_request_url:
+            payment_headers, _ = await self._async_http_client.handle_402_response(
+                response_headers, response_body, request_url
+            )
+        else:
+            # x402 before 2.20 accepted only headers and body.
+            handler = cast("Any", self._async_http_client.handle_402_response)
+            result = await handler(response_headers, response_body)
+            payment_headers = cast("dict[str, str]", result[0])
         return payment_headers
 
 
