@@ -49,9 +49,10 @@ from ._types import (
     LinkupTasksPage,
 )
 from ._version import __version__
+from .x402._signer import _DefaultX402Signer
 
 if TYPE_CHECKING:
-    import datetime
+    import datetime as dt
 
     from .x402 import LinkupX402Signer
 
@@ -112,8 +113,8 @@ class LinkupClient:
         output_type: Literal["searchResults"],
         structured_output_schema: None = None,
         include_images: bool | None = None,
-        from_date: datetime.date | str | None = None,
-        to_date: datetime.date | str | None = None,
+        from_date: dt.date | str | None = None,
+        to_date: dt.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
@@ -132,8 +133,8 @@ class LinkupClient:
         output_type: Literal["sourcedAnswer"],
         structured_output_schema: None = None,
         include_images: bool | None = None,
-        from_date: datetime.date | str | None = None,
-        to_date: datetime.date | str | None = None,
+        from_date: dt.date | str | None = None,
+        to_date: dt.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
@@ -152,8 +153,8 @@ class LinkupClient:
         output_type: Literal["structured"],
         structured_output_schema: type[pydantic.BaseModel] | dict[str, Any] | str,
         include_images: bool | None = None,
-        from_date: datetime.date | str | None = None,
-        to_date: datetime.date | str | None = None,
+        from_date: dt.date | str | None = None,
+        to_date: dt.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
@@ -172,8 +173,8 @@ class LinkupClient:
         output_type: Literal["structured"],
         structured_output_schema: type[pydantic.BaseModel] | dict[str, Any] | str,
         include_images: bool | None = None,
-        from_date: datetime.date | str | None = None,
-        to_date: datetime.date | str | None = None,
+        from_date: dt.date | str | None = None,
+        to_date: dt.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
@@ -192,8 +193,8 @@ class LinkupClient:
         output_type: Literal["searchResults", "sourcedAnswer", "structured"],
         structured_output_schema: type[pydantic.BaseModel] | dict[str, Any] | str | None = None,
         include_images: bool | None = None,
-        from_date: datetime.date | str | None = None,
-        to_date: datetime.date | str | None = None,
+        from_date: dt.date | str | None = None,
+        to_date: dt.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
@@ -213,8 +214,8 @@ class LinkupClient:
         output_type: Literal["searchResults", "sourcedAnswer", "structured"],
         structured_output_schema: type[pydantic.BaseModel] | dict[str, Any] | str | None = None,
         include_images: bool | None = None,
-        from_date: datetime.date | str | None = None,
-        to_date: datetime.date | str | None = None,
+        from_date: dt.date | str | None = None,
+        to_date: dt.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
@@ -324,8 +325,8 @@ class LinkupClient:
         output_type: Literal["searchResults"],
         structured_output_schema: None = None,
         include_images: bool | None = None,
-        from_date: datetime.date | str | None = None,
-        to_date: datetime.date | str | None = None,
+        from_date: dt.date | str | None = None,
+        to_date: dt.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
@@ -344,8 +345,8 @@ class LinkupClient:
         output_type: Literal["sourcedAnswer"],
         structured_output_schema: None = None,
         include_images: bool | None = None,
-        from_date: datetime.date | str | None = None,
-        to_date: datetime.date | str | None = None,
+        from_date: dt.date | str | None = None,
+        to_date: dt.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
@@ -364,8 +365,8 @@ class LinkupClient:
         output_type: Literal["structured"],
         structured_output_schema: type[pydantic.BaseModel] | dict[str, Any] | str,
         include_images: bool | None = None,
-        from_date: datetime.date | str | None = None,
-        to_date: datetime.date | str | None = None,
+        from_date: dt.date | str | None = None,
+        to_date: dt.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
@@ -384,8 +385,8 @@ class LinkupClient:
         output_type: Literal["structured"],
         structured_output_schema: type[pydantic.BaseModel] | dict[str, Any] | str,
         include_images: bool | None = None,
-        from_date: datetime.date | str | None = None,
-        to_date: datetime.date | str | None = None,
+        from_date: dt.date | str | None = None,
+        to_date: dt.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
@@ -404,8 +405,8 @@ class LinkupClient:
         output_type: Literal["searchResults", "sourcedAnswer", "structured"],
         structured_output_schema: type[pydantic.BaseModel] | dict[str, Any] | str | None = None,
         include_images: bool | None = None,
-        from_date: datetime.date | str | None = None,
-        to_date: datetime.date | str | None = None,
+        from_date: dt.date | str | None = None,
+        to_date: dt.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
@@ -425,8 +426,8 @@ class LinkupClient:
         output_type: Literal["searchResults", "sourcedAnswer", "structured"],
         structured_output_schema: type[pydantic.BaseModel] | dict[str, Any] | str | None = None,
         include_images: bool | None = None,
-        from_date: datetime.date | str | None = None,
-        to_date: datetime.date | str | None = None,
+        from_date: dt.date | str | None = None,
+        to_date: dt.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         max_results: int | None = None,
@@ -534,8 +535,8 @@ class LinkupClient:
         reasoning_depth: Literal["S", "M", "L", "XL"] | None = None,
         mode: Literal["answer", "auto", "investigate", "research"] | None = None,
         structured_output_schema: type[pydantic.BaseModel] | dict[str, Any] | str | None = None,
-        from_date: datetime.date | str | None = None,
-        to_date: datetime.date | str | None = None,
+        from_date: dt.date | str | None = None,
+        to_date: dt.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         timeout: float | None = None,
@@ -611,8 +612,8 @@ class LinkupClient:
         reasoning_depth: Literal["S", "M", "L", "XL"] | None = None,
         mode: Literal["answer", "auto", "investigate", "research"] | None = None,
         structured_output_schema: type[pydantic.BaseModel] | dict[str, Any] | str | None = None,
-        from_date: datetime.date | str | None = None,
-        to_date: datetime.date | str | None = None,
+        from_date: dt.date | str | None = None,
+        to_date: dt.date | str | None = None,
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
@@ -1323,10 +1324,17 @@ class LinkupClient:
             raise RuntimeError("x402 signer is not configured")
 
         try:
-            payment_headers = self._x402_signer.create_payment_headers(
-                response_headers=dict(response.headers),
-                response_body=response.content,
-            )
+            if isinstance(self._x402_signer, _DefaultX402Signer):
+                payment_headers = self._x402_signer.create_payment_headers(
+                    response_headers=dict(response.headers),
+                    response_body=response.content,
+                    request_url=str(response.request.url),
+                )
+            else:
+                payment_headers = self._x402_signer.create_payment_headers(
+                    response_headers=dict(response.headers),
+                    response_body=response.content,
+                )
         except Exception as e:
             raise LinkupPaymentRequiredError(
                 "The Linkup API returned a payment required error (402). "
@@ -1366,10 +1374,17 @@ class LinkupClient:
             raise RuntimeError("x402 signer is not configured")
 
         try:
-            payment_headers = await self._x402_signer.async_create_payment_headers(
-                response_headers=dict(response.headers),
-                response_body=response.content,
-            )
+            if isinstance(self._x402_signer, _DefaultX402Signer):
+                payment_headers = await self._x402_signer.async_create_payment_headers(
+                    response_headers=dict(response.headers),
+                    response_body=response.content,
+                    request_url=str(response.request.url),
+                )
+            else:
+                payment_headers = await self._x402_signer.async_create_payment_headers(
+                    response_headers=dict(response.headers),
+                    response_body=response.content,
+                )
         except Exception as e:
             raise LinkupPaymentRequiredError(
                 "The Linkup API returned a payment required error (402). "
@@ -1562,8 +1577,8 @@ class LinkupClient:
         output_type: Literal["searchResults", "sourcedAnswer", "structured"],
         structured_output_schema: type[pydantic.BaseModel] | str | dict[str, Any] | None,
         include_images: bool | None,
-        from_date: datetime.date | str | None,
-        to_date: datetime.date | str | None,
+        from_date: dt.date | str | None,
+        to_date: dt.date | str | None,
         exclude_domains: list[str] | None,
         include_domains: list[str] | None,
         max_results: int | None,
@@ -1617,8 +1632,8 @@ class LinkupClient:
         reasoning_depth: Literal["S", "M", "L", "XL"] | None,
         mode: Literal["answer", "auto", "investigate", "research"] | None,
         structured_output_schema: type[pydantic.BaseModel] | str | dict[str, Any] | None,
-        from_date: datetime.date | str | None,
-        to_date: datetime.date | str | None,
+        from_date: dt.date | str | None,
+        to_date: dt.date | str | None,
         exclude_domains: list[str] | None,
         include_domains: list[str] | None,
     ) -> dict[str, str | bool | list[str]]:
