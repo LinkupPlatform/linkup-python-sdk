@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.25.1 (2026-12-04)
+
+### Bug Fixes
+
+- Raise SDK errors for unexpected HTTP error bodies
+  ([#95](https://github.com/LinkupPlatform/linkup-python-sdk/pull/95),
+  [`ff43dd5`](https://github.com/LinkupPlatform/linkup-python-sdk/commit/ff43dd58ffe42f53f718618d8ff4cdf57c98d098))
+
+
 ## v0.25.0 (2026-12-01)
 
 ### Features
