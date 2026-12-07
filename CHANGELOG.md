@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.25.2 (2026-12-07)
+
+### Bug Fixes
+
+- Upgrade deps and fix x402 integration
+  ([`24057b6`](https://github.com/LinkupPlatform/linkup-python-sdk/commit/24057b662b960909e122c82ba9e4b7af8194ec87))
+
+
 ## v0.25.1 (2026-12-04)
 
 ### Bug Fixes
