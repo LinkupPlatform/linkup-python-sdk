@@ -264,9 +264,9 @@ Which prints:
 
 #### 🔌 Connection Reuse
 
-Synchronous calls made with the same client reuse their connections to the Linkup API, so prefer
-keeping one client over creating one per call. Connections can be released with `client.close()`, or
-by using the client as a context manager:
+By default, each call opens its own connection to the Linkup API. When making several calls, you can
+make them faster by using the client as a context manager, which keeps the connections open between
+calls:
 
 ```python
 import linkup
@@ -276,7 +276,7 @@ with linkup.Client() as client:
         print(client.search(query=query, depth="fast", output_type="searchResults"))
 ```
 
-Asynchronous calls reuse their connections only inside an `async with` block:
+Use `async with` for the asynchronous calls:
 
 ```python
 import asyncio
@@ -292,6 +292,14 @@ async def main() -> None:
 
 asyncio.run(main())
 ```
+
+A client can't be entered twice at the same time, so enter the block once around all your calls
+rather than once per call, in particular when sharing a client between threads or tasks. Calls
+still running when the block is left are completed normally.
+
+Connections are only reused by the calls matching the block (synchronous calls in `with`,
+asynchronous calls in `async with`), made from the process and the event loop which entered it.
+Asynchronous calls only reuse connections on `asyncio`.
 
 #### 💳 x402 Payment Protocol
 
