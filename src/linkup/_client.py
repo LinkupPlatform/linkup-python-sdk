@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
-from typing import TYPE_CHECKING, Any, Literal, cast, overload
+from typing import TYPE_CHECKING, Any, Literal, Self, cast, overload
 
 import httpx
 import pydantic
@@ -53,12 +54,18 @@ from .x402._signer import _DefaultX402Signer
 
 if TYPE_CHECKING:
     import datetime as dt
+    import types
 
     from .x402 import LinkupX402Signer
 
 
 class LinkupClient:
     """The Linkup Client class, providing functions to call the Linkup API endpoints using Python.
+
+    Synchronous methods reuse their connections to the API from one call to the next. Call `close`,
+    or use the client as a context manager, to release them. Asynchronous methods reuse their
+    connections only inside an `async with` block, since async connections are bound to a single
+    event loop.
 
     Args:
         api_key: The API key for the Linkup API. If None, the API key will be read from the
@@ -103,6 +110,48 @@ class LinkupClient:
 
         self._base_url: str = base_url
         self._auth_header: str | None = auth_header
+        self._http_client: httpx.Client | None = None
+        self._async_http_client: httpx.AsyncClient | None = None
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: types.TracebackType | None,
+    ) -> None:
+        self.close()
+
+    async def __aenter__(self) -> Self:
+        if self._async_http_client is not None:
+            raise RuntimeError("The Linkup client is already open in an `async with` block")
+        self._async_http_client = self._create_async_http_client()
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: types.TracebackType | None,
+    ) -> None:
+        http_client, self._async_http_client = self._async_http_client, None
+        if http_client is not None:
+            await http_client.aclose()
+
+    def __getstate__(self) -> dict[str, Any]:
+        # HTTP clients hold open connections, so they can be neither pickled nor copied
+        return {**self.__dict__, "_http_client": None, "_async_http_client": None}
+
+    def close(self) -> None:
+        """Close the connections kept open by the synchronous methods.
+
+        The client can still be used afterwards, in which case new connections are opened.
+        """
+        http_client, self._http_client = self._http_client, None
+        if http_client is not None:
+            http_client.close()
 
     @overload
     def search(
@@ -1226,6 +1275,17 @@ class LinkupClient:
                 headers["Authorization"] = f"Bearer {self._api_key.get_secret_value()}"
         return headers
 
+    def _get_http_client(self) -> httpx.Client:
+        # Concurrent first calls may each create a client, in which case only one of them is kept
+        http_client = self._http_client
+        if http_client is None:
+            http_client = httpx.Client(base_url=self._base_url, headers=self._headers())
+            self._http_client = http_client
+        return http_client
+
+    def _create_async_http_client(self) -> httpx.AsyncClient:
+        return httpx.AsyncClient(base_url=self._base_url, headers=self._headers())
+
     def _request(
         self,
         method: str,
@@ -1236,29 +1296,29 @@ class LinkupClient:
         timeout: float | None,
     ) -> httpx.Response:
         try:
-            with httpx.Client(base_url=self._base_url, headers=self._headers()) as client:
-                request_kwargs: dict[str, Any] = {
-                    "method": method,
-                    "url": url,
-                    "timeout": timeout,
-                }
-                if json is not None:
-                    request_kwargs["json"] = json
-                if params is not None:
-                    request_kwargs["params"] = params
-                response: httpx.Response = client.request(
-                    **request_kwargs,
+            client = self._get_http_client()
+            request_kwargs: dict[str, Any] = {
+                "method": method,
+                "url": url,
+                "timeout": timeout,
+            }
+            if json is not None:
+                request_kwargs["json"] = json
+            if params is not None:
+                request_kwargs["params"] = params
+            response: httpx.Response = client.request(
+                **request_kwargs,
+            )
+            if response.status_code == 402 and self._x402_signer is not None:
+                return self._handle_x402_payment(
+                    client=client,
+                    response=response,
+                    method=method,
+                    url=url,
+                    json=json,
+                    params=params,
+                    timeout=timeout,
                 )
-                if response.status_code == 402 and self._x402_signer is not None:
-                    return self._handle_x402_payment(
-                        client=client,
-                        response=response,
-                        method=method,
-                        url=url,
-                        json=json,
-                        params=params,
-                        timeout=timeout,
-                    )
         except httpx.TimeoutException as e:
             raise LinkupTimeoutError(
                 "The request to the Linkup API timed out. Try increasing the timeout value."
@@ -1277,8 +1337,10 @@ class LinkupClient:
         timeout: float | None,  # ruff: ignore[async-function-with-timeout]
     ) -> httpx.Response:
         try:
-            async with httpx.AsyncClient(
-                base_url=self._base_url, headers=self._headers()
+            async with (
+                contextlib.nullcontext(self._async_http_client)
+                if self._async_http_client is not None
+                else self._create_async_http_client()
             ) as client:
                 request_kwargs: dict[str, Any] = {
                     "method": method,

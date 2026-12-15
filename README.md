@@ -262,6 +262,37 @@ Which prints:
 }
 ```
 
+#### 🔌 Connection Reuse
+
+Synchronous calls made with the same client reuse their connections to the Linkup API, so prefer
+keeping one client over creating one per call. Connections can be released with `client.close()`, or
+by using the client as a context manager:
+
+```python
+import linkup
+
+with linkup.Client() as client:
+    for query in ["What is Linkup?", "What is an LLM?"]:
+        print(client.search(query=query, depth="fast", output_type="searchResults"))
+```
+
+Asynchronous calls reuse their connections only inside an `async with` block:
+
+```python
+import asyncio
+
+import linkup
+
+
+async def main() -> None:
+    async with linkup.Client() as client:
+        for query in ["What is Linkup?", "What is an LLM?"]:
+            print(await client.async_search(query=query, depth="fast", output_type="searchResults"))
+
+
+asyncio.run(main())
+```
+
 #### 💳 x402 Payment Protocol
 
 The SDK supports the [x402 payment protocol](https://www.x402.org/), allowing clients to
