@@ -29,6 +29,7 @@ class _Server(http.server.ThreadingHTTPServer):
     def __init__(self) -> None:
         super().__init__(("127.0.0.1", 0), _Handler)
         self.connection_count = 0
+        self.closed_connection_count = 0
         self.authorization_headers: list[str | None] = []
         self.cookie_headers: list[str | None] = []
         self.response_started = threading.Event()
@@ -45,6 +46,10 @@ class _Handler(http.server.BaseHTTPRequestHandler):
     def setup(self) -> None:
         self.server.connection_count += 1
         super().setup()
+
+    def finish(self) -> None:
+        super().finish()
+        self.server.closed_connection_count += 1
 
     def do_POST(self) -> None:
         self.rfile.read(int(self.headers["Content-Length"]))
@@ -573,3 +578,42 @@ def test_async_context_manager_is_entered_by_a_single_thread(server: _Server) ->
         entered = [future.result() for future in futures]
 
     assert sum(entered) == 1
+
+
+@pytest.mark.asyncio
+async def test_async_cancelled_requests_leave_no_connection_open(server: _Server) -> None:
+    async with linkup.Client(api_key="key", base_url=server.base_url) as client:
+        for step_count in range(40):  # Cancel at each step of a request
+            task = asyncio.create_task(_async_search(client))
+            for _ in range(step_count):
+                await asyncio.sleep(0)
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+        await _async_search(client)
+
+        for _ in range(100):  # The server may notice closed connections with some delay
+            if server.connection_count - server.closed_connection_count == 1:
+                break
+            await asyncio.sleep(0.02)
+        assert server.connection_count - server.closed_connection_count == 1
+
+
+@pytest.mark.asyncio
+async def test_async_request_is_completed_when_another_one_is_cancelled(server: _Server) -> None:
+    server.hold = threading.Event()
+
+    async with linkup.Client(api_key="key", base_url=server.base_url) as client:
+        task = asyncio.create_task(_async_search(client))
+        assert await asyncio.to_thread(server.response_started.wait, timeout=10)
+        cancelled_task = asyncio.create_task(_async_search(client))
+        await asyncio.sleep(0.05)
+        cancelled_task.cancel()
+        await asyncio.gather(cancelled_task, return_exceptions=True)
+        server.hold.set()
+        await task
+
+        await _async_search(client)
+        await _async_search(client)
+
+    assert server.connection_count == 3

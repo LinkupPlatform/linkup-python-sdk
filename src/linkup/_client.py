@@ -229,7 +229,8 @@ class LinkupClient:
     def __getstate__(self) -> object:
         # HTTP clients and event loops can be neither pickled nor copied
         kept = ("_http_clients", "_async_http_clients")
-        attributes = {name: value for name, value in self.__dict__.items() if name not in kept}
+        # Copy the attributes first, as another thread may be entering a block
+        attributes = {k: v for k, v in self.__dict__.copy().items() if k not in kept}
         state = super().__getstate__()
         # The default state also includes the slots, for subclasses defining some
         return (
@@ -1395,7 +1396,9 @@ class LinkupClient:
     @contextlib.asynccontextmanager
     async def _async_http_client(self) -> AsyncGenerator[tuple[httpx.AsyncClient, bool], None]:
         """Provide the HTTP client to use for a call, and tell whether it is a kept one."""
-        kept_client = (self._async_http_clients or {}).get(os.getpid())
+        kept_clients = self._async_http_clients or {}
+        pid = os.getpid()
+        kept_client = kept_clients.get(pid)
         if (
             kept_client is not None
             # An async HTTP client can only be used in its own event loop
@@ -1405,6 +1408,15 @@ class LinkupClient:
         ):
             try:
                 yield kept_client.http_client, True
+            except asyncio.CancelledError:
+                # httpx may keep the connection of a cancelled call open without ever reusing it, so
+                # use a new HTTP client from now on, and close this one once its calls are over
+                if kept_clients.get(pid) is kept_client:
+                    kept_clients[pid] = _KeptHttpClient(
+                        httpx.AsyncClient(**self._kept_http_client_kwargs()), loop=kept_client.loop
+                    )
+                    kept_client.leave()
+                raise
             finally:
                 if kept_client.end_call():
                     await kept_client.http_client.aclose()
