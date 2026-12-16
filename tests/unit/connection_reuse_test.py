@@ -6,6 +6,8 @@ import multiprocessing
 import os
 import pickle
 import threading
+import time
+import warnings
 from collections.abc import Callable, Iterator
 
 import httpx
@@ -108,6 +110,17 @@ def test_requests_reuse_connection_in_context_manager(server: _Server) -> None:
     _search(client)
 
     assert server.connection_count == 2
+
+
+def test_requests_reuse_connection_after_a_pause(mocker: MockerFixture, server: _Server) -> None:
+    monotonic = time.monotonic
+
+    with linkup.Client(api_key="key", base_url=server.base_url) as client:
+        _search(client)
+        mocker.patch("time.monotonic", side_effect=lambda: monotonic() + 50)
+        _search(client)
+
+    assert server.connection_count == 1
 
 
 def test_context_manager_cannot_be_nested(server: _Server) -> None:
@@ -459,6 +472,61 @@ async def test_async_request_is_completed_when_context_manager_is_left_meanwhile
 
     await _async_search(client)
     assert server.connection_count == 2
+
+
+def test_async_request_is_completed_when_context_manager_is_left_from_another_event_loop(
+    server: _Server,
+) -> None:
+    server.hold = threading.Event()
+    client = linkup.Client(api_key="key", base_url=server.base_url)
+
+    with asyncio.Runner() as runner, concurrent.futures.ThreadPoolExecutor(1) as executor:
+        runner.run(client.__aenter__())
+        assert client._async_http_clients is not None  # noqa: SLF001 # no public access
+        http_client = client._async_http_clients[os.getpid()].http_client  # noqa: SLF001 # same
+        future = executor.submit(runner.run, _async_search(client))
+        assert server.response_started.wait(timeout=10)
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")  # Nothing is left open, so there is no warning
+            asyncio.run(client.__aexit__(None, None, None))
+        server.hold.set()
+        future.result()
+
+    assert http_client.is_closed
+
+
+def test_async_context_manager_is_entered_again_by_a_single_thread(
+    mocker: MockerFixture, server: _Server
+) -> None:
+    client = linkup.Client(api_key="key", base_url=server.base_url)
+    asyncio.run(client.__aenter__())  # Its event loop is closed without leaving the block
+    assert client._async_http_clients is not None  # noqa: SLF001 # no public access
+    both_checking = threading.Barrier(2)
+    first_entered = threading.Event()
+
+    def _is_closed() -> bool:
+        if both_checking.wait(timeout=10) == 0:
+            first_entered.wait(timeout=10)  # Resume once the other thread has entered
+        return True
+
+    client._async_http_clients[os.getpid()].loop = mocker.Mock(  # noqa: SLF001 # same
+        is_closed=_is_closed
+    )
+
+    def _enter() -> bool:
+        try:
+            asyncio.run(client.__aenter__())
+        except RuntimeError:
+            return False
+        first_entered.set()
+        return True
+
+    with concurrent.futures.ThreadPoolExecutor(2) as executor:
+        futures = [executor.submit(_enter) for _ in range(2)]
+        entered = [future.result() for future in futures]
+
+    assert sum(entered) == 1
 
 
 def test_async_context_manager_is_entered_by_a_single_thread(server: _Server) -> None:

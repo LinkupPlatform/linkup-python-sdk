@@ -69,7 +69,7 @@ _HttpClientT = TypeVar("_HttpClientT", httpx.Client, httpx.AsyncClient)
 class _KeptHttpClient(Generic[_HttpClientT]):
     """An HTTP client kept open by a block, to close once the block is left and its calls are over.
 
-    Each method returning a boolean tells whether the HTTP client must be closed by the caller.
+    `end_call` and `leave` tell whether the HTTP client must be closed by the caller.
     """
 
     def __init__(
@@ -98,6 +98,15 @@ class _KeptHttpClient(Generic[_HttpClientT]):
         with self._lock:
             self._is_left = True
             return self._call_count == 0
+
+    def abandon(self) -> bool:
+        """Leave the block if its event loop is closed, and tell whether this call did it."""
+        is_closed = self.loop is not None and self.loop.is_closed()
+        with self._lock:
+            if self._is_left or not is_closed:
+                return False
+            self._is_left = True
+            return True
 
 
 class LinkupClient:
@@ -186,12 +195,8 @@ class LinkupClient:
         kept_clients = self.__dict__.setdefault("_async_http_clients", {})
         pid = os.getpid()
         kept_client = kept_clients.get(pid)
-        if (
-            kept_client is not None
-            and kept_client.loop is not None
-            and kept_client.loop.is_closed()
-        ):
-            kept_clients.pop(pid, None)  # Its block can't be left anymore
+        if kept_client is not None and kept_client.abandon():
+            kept_clients.pop(pid, None)
         if pid not in kept_clients:
             kept_client = _KeptHttpClient(
                 httpx.AsyncClient(**self._kept_http_client_kwargs()), loop=self._get_running_loop()
@@ -208,9 +213,11 @@ class LinkupClient:
         traceback: types.TracebackType | None,
     ) -> None:
         kept_client = (self._async_http_clients or {}).pop(os.getpid(), None)
-        if kept_client is None:
+        if kept_client is None or not kept_client.leave():
             return
-        if kept_client.loop is not self._get_running_loop():
+        if kept_client.loop is self._get_running_loop():
+            await kept_client.http_client.aclose()
+        else:
             # An async HTTP client can only be closed in its own event loop
             warnings.warn(
                 "The Linkup client was left from another event loop than the one it was entered "
@@ -218,8 +225,6 @@ class LinkupClient:
                 ResourceWarning,
                 stacklevel=2,
             )
-        elif kept_client.leave():
-            await kept_client.http_client.aclose()
 
     def __getstate__(self) -> dict[str, Any]:
         # HTTP clients and event loops can be neither pickled nor copied
@@ -1357,7 +1362,11 @@ class LinkupClient:
                 policy=http.cookiejar.DefaultCookiePolicy(allowed_domains=[])
             ),
             # Never make a request wait for a connection: concurrency is up to the caller
-            "limits": httpx.Limits(max_connections=None, max_keepalive_connections=100),
+            # Keep idle connections for a minute, as the default of 5 seconds is often exceeded
+            # between calls, e.g. by an LLM call
+            "limits": httpx.Limits(
+                max_connections=None, max_keepalive_connections=100, keepalive_expiry=60
+            ),
         }
 
     @contextlib.contextmanager
