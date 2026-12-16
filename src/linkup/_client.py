@@ -1412,10 +1412,13 @@ class LinkupClient:
                 # httpx may keep the connection of a cancelled call open without ever reusing it, so
                 # use a new HTTP client from now on, and close this one once its calls are over
                 if kept_clients.get(pid) is kept_client:
-                    kept_clients[pid] = _KeptHttpClient(
+                    new_kept_client = _KeptHttpClient(
                         httpx.AsyncClient(**self._kept_http_client_kwargs()), loop=kept_client.loop
                     )
-                    kept_client.leave()
+                    # Creating it is slow enough for another thread to have left the block meanwhile
+                    if kept_clients.get(pid) is kept_client:
+                        kept_clients[pid] = new_kept_client
+                        kept_client.leave()
                 raise
             finally:
                 if kept_client.end_call():

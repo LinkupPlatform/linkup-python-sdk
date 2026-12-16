@@ -9,6 +9,7 @@ import threading
 import time
 import warnings
 from collections.abc import Callable, Iterator
+from typing import Any
 
 import httpx
 import pytest
@@ -617,3 +618,29 @@ async def test_async_request_is_completed_when_another_one_is_cancelled(server: 
         await _async_search(client)
 
     assert server.connection_count == 3
+
+
+@pytest.mark.asyncio
+async def test_async_context_manager_can_be_left_while_a_request_is_cancelled(
+    mocker: MockerFixture, server: _Server
+) -> None:
+    server.hold = threading.Event()
+    client = linkup.Client(api_key="key", base_url=server.base_url)
+    await client.__aenter__()
+    task = asyncio.create_task(_async_search(client))
+    assert await asyncio.to_thread(server.response_started.wait, timeout=10)
+    create_http_client = httpx.AsyncClient
+
+    def _leave_and_create_http_client(**kwargs: Any) -> httpx.AsyncClient:  # noqa: ANN401
+        with concurrent.futures.ThreadPoolExecutor(1) as executor:
+            executor.submit(asyncio.run, client.__aexit__(None, None, None)).result()
+        return create_http_client(**kwargs)
+
+    mocker.patch("httpx.AsyncClient", side_effect=_leave_and_create_http_client)
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    mocker.stopall()
+    server.hold.set()
+
+    async with client:  # Not considered as already open
+        await _async_search(client)
