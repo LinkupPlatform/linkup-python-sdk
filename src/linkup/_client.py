@@ -226,10 +226,17 @@ class LinkupClient:
                 stacklevel=2,
             )
 
-    def __getstate__(self) -> dict[str, Any]:
+    def __getstate__(self) -> object:
         # HTTP clients and event loops can be neither pickled nor copied
         kept = ("_http_clients", "_async_http_clients")
-        return {name: value for name, value in self.__dict__.items() if name not in kept}
+        attributes = {name: value for name, value in self.__dict__.items() if name not in kept}
+        state = super().__getstate__()
+        # The default state also includes the slots, for subclasses defining some
+        return (
+            (attributes, cast("tuple[Any, Any]", state)[1])
+            if isinstance(state, tuple)
+            else attributes
+        )
 
     @overload
     def search(
@@ -1362,6 +1369,8 @@ class LinkupClient:
                 policy=http.cookiejar.DefaultCookiePolicy(allowed_domains=[])
             ),
             # Never make a request wait for a connection: concurrency is up to the caller
+            # Above 100 connections, close them after each call: keeping hundreds of them makes the
+            # HTTP client much slower than opening new ones
             # Keep idle connections for a minute, as the default of 5 seconds is often exceeded
             # between calls, e.g. by an LLM call
             "limits": httpx.Limits(

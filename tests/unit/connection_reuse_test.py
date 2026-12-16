@@ -187,6 +187,26 @@ def test_client_can_be_duplicated_in_context_manager(
     assert server.connection_count == 2
 
 
+class _ClientWithSlots(linkup.Client):
+    __slots__ = ("tenant",)
+
+
+@pytest.mark.parametrize("duplicate", [copy.copy, copy.deepcopy, _pickle_round_trip])
+def test_subclass_with_slots_can_be_duplicated_in_context_manager(
+    server: _Server, duplicate: Callable[[linkup.Client], linkup.Client]
+) -> None:
+    with _ClientWithSlots(api_key="key", base_url=server.base_url) as client:
+        client.tenant = "tenant"
+        _search(client)
+
+        with duplicate(client) as duplicated_client:
+            _search(duplicated_client)
+
+    assert isinstance(duplicated_client, _ClientWithSlots)
+    assert duplicated_client.tenant == "tenant"
+    assert server.connection_count == 2
+
+
 def test_client_pickled_by_previous_version_is_usable(server: _Server) -> None:
     client = linkup.Client(api_key="key", base_url=server.base_url)
     previous_version_state = {
