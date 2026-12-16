@@ -296,7 +296,8 @@ asyncio.run(main())
 A client can't be entered twice at the same time, so enter the block once around all your calls
 rather than once per call, in particular when sharing a client between threads or tasks. Calls
 still running when the block is left are completed normally. Connections idle for more than a minute
-are closed.
+are closed. Prefer setting the `timeout` parameter of the calls, so that they can't hang if the
+network silently drops an idle connection.
 
 Connections are only reused by the calls matching the block (synchronous calls in `with`,
 asynchronous calls in `async with`), made from the process and the event loop which entered it.
