@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.26.0 (2026-12-21)
+
+### Features
+
+- Allow setting custom HTTP headers on client and requests
+  ([#101](https://github.com/LinkupPlatform/linkup-python-sdk/pull/101),
+  [`458c75b`](https://github.com/LinkupPlatform/linkup-python-sdk/commit/458c75b8a42c9e12d9732d845b7f12743df101b6))
+
+
 ## v0.25.2 (2026-12-07)
 
 ### Bug Fixes
