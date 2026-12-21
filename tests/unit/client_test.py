@@ -2131,3 +2131,226 @@ async def test_402_without_signer_async(
 
     with pytest.raises(linkup.PaymentRequiredError):
         await client.async_search(query="query", depth="standard", output_type="searchResults")
+
+
+def test_client_default_headers_and_defensive_copy(mocker: MockerFixture) -> None:
+    initial_headers = {"X-Custom-Header": "value", "user-agent": "Custom-Agent/1.0"}
+    client = linkup.Client(api_key="my-key", headers=initial_headers)
+    initial_headers["X-Mutated"] = "should-not-appear"
+
+    client_mock = mocker.patch("httpx.Client")
+    client_mock.return_value.__enter__.return_value = client_mock.return_value
+    client_mock.return_value.request.return_value = Response(
+        status_code=200, content=b'{"results": []}'
+    )
+
+    client.search(query="query", depth="standard", output_type="searchResults")
+
+    init_kwargs = client_mock.call_args[1]
+    assert init_kwargs["headers"] == {
+        "Authorization": "Bearer my-key",
+        "X-Custom-Header": "value",
+        "user-agent": "Custom-Agent/1.0",
+    }
+
+
+def test_per_request_headers_override_client_headers_sync(mocker: MockerFixture) -> None:
+    client = linkup.Client(
+        api_key="my-key",
+        headers={"X-Custom": "from-client", "X-Override": "from-client"},
+    )
+    client_mock = mocker.patch("httpx.Client")
+    client_mock.return_value.__enter__.return_value = client_mock.return_value
+
+    research_task_json = (
+        b'{"id": "task-1", "type": "research", "status": "pending", '
+        b'"input": {"q": "q", "outputType": "sourcedAnswer", "mode": "auto", '
+        b'"reasoningDepth": "L", "toDate": "2026-01-01"}, '
+        b'"output": null, "error": null, '
+        b'"createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z"}'
+    )
+    page_json = (
+        b'{"data": [], "metadata": {"page": 1, "pageSize": 10, "total": 0, "totalPages": 0}}'
+    )
+    tasks_page_json = (
+        b'{"data": [], "metadata": {"page": 1, "pageSize": 10, "total": 0, "totalPages": 0}, '
+        b'"quota": {"inFlight": 0, "limit": 10}}'
+    )
+
+    override = {"x-override": "from-request", "X-Request-Only": "1"}
+    expected_headers = {
+        "User-Agent": f"Linkup-Python/{client.__version__}",
+        "Authorization": "Bearer my-key",
+        "X-Custom": "from-client",
+        "x-override": "from-request",
+        "X-Request-Only": "1",
+    }
+
+    calls: list[tuple[bytes, Any]] = [
+        (
+            b'{"results": []}',
+            lambda: client.search(
+                query="q", depth="fast", output_type="searchResults", headers=override
+            ),
+        ),
+        (
+            b'{"markdown": "md", "favicon": ""}',
+            lambda: client.fetch(url="https://example.com", headers=override),
+        ),
+        (
+            research_task_json,
+            lambda: client.research(query="q", output_type="sourcedAnswer", headers=override),
+        ),
+        (page_json, lambda: client.list_research(headers=override)),
+        (research_task_json, lambda: client.get_research("task-1", headers=override)),
+        (
+            b"[" + research_task_json + b"]",
+            lambda: client.create_tasks(
+                [linkup.ResearchTaskInput(query="q", output_type="sourcedAnswer")],
+                headers=override,
+            ),
+        ),
+        (tasks_page_json, lambda: client.list_tasks(headers=override)),
+        (research_task_json, lambda: client.get_task("task-1", headers=override)),
+    ]
+
+    for body, invoke in calls:
+        client_mock.reset_mock()
+        client_mock.return_value.request.return_value = Response(status_code=200, content=body)
+        invoke()
+        assert client_mock.call_args[1]["headers"] == expected_headers
+
+
+@pytest.mark.asyncio
+async def test_per_request_headers_override_client_headers_async(mocker: MockerFixture) -> None:
+    client = linkup.Client(
+        api_key="my-key",
+        headers={"X-Custom": "from-client", "X-Override": "from-client"},
+    )
+    async_client_mock = mocker.patch("httpx.AsyncClient")
+    async_client_mock.return_value.__aenter__.return_value = async_client_mock.return_value
+
+    research_task_json = (
+        b'{"id": "task-1", "type": "research", "status": "pending", '
+        b'"input": {"q": "q", "outputType": "sourcedAnswer", "mode": "auto", '
+        b'"reasoningDepth": "L", "toDate": "2026-01-01"}, '
+        b'"output": null, "error": null, '
+        b'"createdAt": "2026-01-01T00:00:00Z", "updatedAt": "2026-01-01T00:00:00Z"}'
+    )
+    page_json = (
+        b'{"data": [], "metadata": {"page": 1, "pageSize": 10, "total": 0, "totalPages": 0}}'
+    )
+    tasks_page_json = (
+        b'{"data": [], "metadata": {"page": 1, "pageSize": 10, "total": 0, "totalPages": 0}, '
+        b'"quota": {"inFlight": 0, "limit": 10}}'
+    )
+
+    override = {"x-override": "from-request", "X-Request-Only": "1"}
+    expected_headers = {
+        "User-Agent": f"Linkup-Python/{client.__version__}",
+        "Authorization": "Bearer my-key",
+        "X-Custom": "from-client",
+        "x-override": "from-request",
+        "X-Request-Only": "1",
+    }
+
+    calls: list[tuple[bytes, Any]] = [
+        (
+            b'{"results": []}',
+            lambda: client.async_search(
+                query="q", depth="fast", output_type="searchResults", headers=override
+            ),
+        ),
+        (
+            b'{"markdown": "md", "favicon": ""}',
+            lambda: client.async_fetch(url="https://example.com", headers=override),
+        ),
+        (
+            research_task_json,
+            lambda: client.async_research(query="q", output_type="sourcedAnswer", headers=override),
+        ),
+        (page_json, lambda: client.async_list_research(headers=override)),
+        (research_task_json, lambda: client.async_get_research("task-1", headers=override)),
+        (
+            b"[" + research_task_json + b"]",
+            lambda: client.async_create_tasks(
+                [linkup.ResearchTaskInput(query="q", output_type="sourcedAnswer")],
+                headers=override,
+            ),
+        ),
+        (tasks_page_json, lambda: client.async_list_tasks(headers=override)),
+        (research_task_json, lambda: client.async_get_task("task-1", headers=override)),
+    ]
+
+    for body, invoke in calls:
+        async_client_mock.reset_mock()
+        async_client_mock.return_value.request = AsyncMock(
+            return_value=Response(status_code=200, content=body)
+        )
+        await invoke()
+        assert async_client_mock.call_args[1]["headers"] == expected_headers
+
+
+def test_x402_retry_preserves_custom_headers_sync(
+    mocker: MockerFixture,
+    mock_x402_signer: MagicMock,
+) -> None:
+    client = linkup.Client(
+        x402_signer=mock_x402_signer,
+        headers={"X-Client-Header": "from-client"},
+    )
+    mock_x402_signer.create_payment_headers.return_value = {"X-Payment": "signed"}
+    request_mock = mocker.patch(
+        "httpx.Client.request",
+        side_effect=[
+            Response(status_code=402, content=_402_BODY, headers={"X-Payment-Required": "true"}),
+            Response(status_code=200, content=b'{"results": []}'),
+        ],
+    )
+
+    client.search(
+        query="query",
+        depth="standard",
+        output_type="searchResults",
+        headers={"X-Request-Id": "req-123"},
+    )
+
+    assert request_mock.call_args_list[1].kwargs["headers"] == {
+        "User-Agent": f"Linkup-Python/{client.__version__}",
+        "X-Client-Header": "from-client",
+        "X-Request-Id": "req-123",
+        "X-Payment": "signed",
+    }
+
+
+@pytest.mark.asyncio
+async def test_x402_retry_preserves_custom_headers_async(
+    mocker: MockerFixture,
+    mock_x402_signer: MagicMock,
+) -> None:
+    client = linkup.Client(
+        x402_signer=mock_x402_signer,
+        headers={"X-Client-Header": "from-client"},
+    )
+    mock_x402_signer.async_create_payment_headers = AsyncMock(return_value={"X-Payment": "signed"})
+    request_mock = mocker.patch(
+        "httpx.AsyncClient.request",
+        side_effect=[
+            Response(status_code=402, content=_402_BODY, headers={"X-Payment-Required": "true"}),
+            Response(status_code=200, content=b'{"results": []}'),
+        ],
+    )
+
+    await client.async_search(
+        query="query",
+        depth="standard",
+        output_type="searchResults",
+        headers={"X-Request-Id": "req-123"},
+    )
+
+    assert request_mock.call_args_list[1].kwargs["headers"] == {
+        "User-Agent": f"Linkup-Python/{client.__version__}",
+        "X-Client-Header": "from-client",
+        "X-Request-Id": "req-123",
+        "X-Payment": "signed",
+    }
