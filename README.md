@@ -300,23 +300,3 @@ result = client.search(
 )
 print(result.answer)
 ```
-
-#### 🧾 Custom Headers
-
-You can attach arbitrary HTTP headers at the client level (sent with every request) or per request:
-
-```python
-import linkup
-
-client = linkup.Client(
-    api_key="<your-linkup-api-key>",
-    headers={"X-Custom-Header": "value"},
-)
-
-response = client.search(
-    query="Latest Linkup updates",
-    depth="standard",
-    output_type="searchResults",
-    headers={"X-Request-Id": "req-123"},
-)
-```

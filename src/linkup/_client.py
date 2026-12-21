@@ -58,22 +58,6 @@ if TYPE_CHECKING:
     from .x402 import LinkupX402Signer
 
 
-def _merge_headers(*header_maps: Mapping[str, str] | None) -> dict[str, str]:
-    merged: dict[str, str] = {}
-    lower_to_key: dict[str, str] = {}
-    for header_map in header_maps:
-        if not header_map:
-            continue
-        for key, value in header_map.items():
-            lower_key = key.lower()
-            existing_key = lower_to_key.get(lower_key)
-            if existing_key is not None and existing_key != key:
-                del merged[existing_key]
-            merged[key] = value
-            lower_to_key[lower_key] = key
-    return merged
-
-
 class LinkupClient:
     """The Linkup Client class, providing functions to call the Linkup API endpoints using Python.
 
@@ -2000,3 +1984,19 @@ class LinkupClient:
                 "data": [self._parse_task(task) for task in response_data["data"]],
             }
         )
+
+
+def _merge_headers(*header_maps: Mapping[str, str] | None) -> dict[str, str]:
+    merged: dict[str, str] = {}
+    lower_to_key: dict[str, str] = {}
+    for header_map in header_maps:
+        if not header_map:
+            continue
+        for key, value in header_map.items():
+            lower_key = key.lower()
+            existing_key = lower_to_key.get(lower_key)
+            if existing_key is not None and existing_key != key:
+                del merged[existing_key]
+            merged[key] = value
+            lower_to_key[lower_key] = key
+    return merged
