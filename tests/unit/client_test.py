@@ -1,4 +1,6 @@
 import json
+import pickle
+import typing
 from datetime import date
 from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
@@ -2354,3 +2356,72 @@ async def test_x402_retry_preserves_custom_headers_async(
         "X-Request-Id": "req-123",
         "X-Payment": "signed",
     }
+
+
+# Attributes added to the client since the API key became a SecretStr
+_ATTRIBUTES_ADDED_IN_V0_14_0 = ("_x402_signer",)
+_ATTRIBUTES_ADDED_IN_V0_16_0 = ("_auth_header",)
+_ATTRIBUTES_ADDED_IN_V0_26_0 = ("_extra_headers",)
+
+
+def _client_pickled_by_previous_version(missing_attributes: tuple[str, ...]) -> linkup.Client:
+    client = linkup.Client(api_key="key")
+    for name in missing_attributes:
+        delattr(client, name)  # Not created by the version which pickled the client
+    return pickle.loads(pickle.dumps(client))  # noqa: S301 # the data is trusted
+
+
+@pytest.mark.parametrize(
+    "missing_attributes",
+    [
+        _ATTRIBUTES_ADDED_IN_V0_14_0 + _ATTRIBUTES_ADDED_IN_V0_16_0 + _ATTRIBUTES_ADDED_IN_V0_26_0,
+        _ATTRIBUTES_ADDED_IN_V0_16_0 + _ATTRIBUTES_ADDED_IN_V0_26_0,
+        _ATTRIBUTES_ADDED_IN_V0_26_0,
+    ],
+)
+def test_client_pickled_by_previous_version_can_search(
+    mocker: MockerFixture, missing_attributes: tuple[str, ...]
+) -> None:
+    client = _client_pickled_by_previous_version(missing_attributes)
+    request_mock = mocker.patch(
+        "httpx.Client.request",
+        autospec=True,
+        return_value=Response(status_code=200, content=b'{"results": []}'),
+    )
+
+    client.search(query="query", depth="fast", output_type="searchResults")
+
+    http_client = request_mock.call_args.args[0]
+    assert http_client.headers["Authorization"] == "Bearer key"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "missing_attributes",
+    [
+        _ATTRIBUTES_ADDED_IN_V0_14_0 + _ATTRIBUTES_ADDED_IN_V0_16_0 + _ATTRIBUTES_ADDED_IN_V0_26_0,
+        _ATTRIBUTES_ADDED_IN_V0_16_0 + _ATTRIBUTES_ADDED_IN_V0_26_0,
+        _ATTRIBUTES_ADDED_IN_V0_26_0,
+    ],
+)
+async def test_client_pickled_by_previous_version_can_async_search(
+    mocker: MockerFixture, missing_attributes: tuple[str, ...]
+) -> None:
+    client = _client_pickled_by_previous_version(missing_attributes)
+    request_mock = mocker.patch(
+        "httpx.AsyncClient.request",
+        autospec=True,
+        return_value=Response(status_code=200, content=b'{"results": []}'),
+    )
+
+    await client.async_search(query="query", depth="fast", output_type="searchResults")
+
+    http_client = request_mock.call_args.args[0]
+    assert http_client.headers["Authorization"] == "Bearer key"
+
+
+def test_client_type_hints_can_be_resolved() -> None:
+    class Client(linkup.Client):
+        tenant: str
+
+    assert typing.get_type_hints(Client) == {"tenant": str}

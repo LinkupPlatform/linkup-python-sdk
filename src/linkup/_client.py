@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import types
 from typing import TYPE_CHECKING, Any, Literal, cast, overload
 
 import httpx
@@ -80,6 +81,12 @@ class LinkupClient:
 
     __version__ = __version__
 
+    # Defaults for the attributes added since, missing from clients pickled by previous versions
+    # Not annotated here, as resolving the class type hints would fail on TYPE_CHECKING imports
+    _x402_signer = None
+    _auth_header = None
+    _extra_headers = types.MappingProxyType({})
+
     def __init__(
         self,
         api_key: str | pydantic.SecretStr | None = None,
@@ -106,7 +113,7 @@ class LinkupClient:
 
         self._base_url: str = base_url
         self._auth_header: str | None = auth_header
-        self._extra_headers: dict[str, str] = dict(headers) if headers else {}
+        self._extra_headers: Mapping[str, str] = dict(headers) if headers else {}
 
     @overload
     def search(
