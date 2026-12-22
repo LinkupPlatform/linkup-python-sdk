@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import http.cookiejar
 import json
 import os
-from typing import TYPE_CHECKING, Any, Literal, cast, overload
+import threading
+import warnings
+from typing import TYPE_CHECKING, Any, Generic, Literal, Self, TypeVar, cast, overload
 
 import httpx
 import pydantic
@@ -53,13 +58,64 @@ from .x402._signer import _DefaultX402Signer
 
 if TYPE_CHECKING:
     import datetime as dt
-    from collections.abc import Mapping
+    import types
+    from collections.abc import AsyncGenerator, Generator, Mapping
 
     from .x402 import LinkupX402Signer
+
+_HttpClientT = TypeVar("_HttpClientT", httpx.Client, httpx.AsyncClient)
+
+
+class _KeptHttpClient(Generic[_HttpClientT]):
+    """An HTTP client kept open by a block, to close once the block is left and its calls are over.
+
+    `end_call` and `leave` tell whether the HTTP client must be closed by the caller.
+    """
+
+    def __init__(
+        self, http_client: _HttpClientT, loop: asyncio.AbstractEventLoop | None = None
+    ) -> None:
+        self.http_client: _HttpClientT = http_client
+        self.loop: asyncio.AbstractEventLoop | None = loop
+        self._lock = threading.Lock()
+        self._call_count = 0
+        self._is_left = False
+
+    def start_call(self) -> bool:
+        """Register a call, and tell whether it can use the HTTP client."""
+        with self._lock:
+            if self._is_left:
+                return False
+            self._call_count += 1
+            return True
+
+    def end_call(self) -> bool:
+        with self._lock:
+            self._call_count -= 1
+            return self._is_left and self._call_count == 0
+
+    def leave(self) -> bool:
+        with self._lock:
+            self._is_left = True
+            return self._call_count == 0
+
+    def abandon(self) -> bool:
+        """Leave the block if its event loop is closed, and tell whether this call did it."""
+        is_closed = self.loop is not None and self.loop.is_closed()
+        with self._lock:
+            if self._is_left or not is_closed:
+                return False
+            self._is_left = True
+            return True
 
 
 class LinkupClient:
     """The Linkup Client class, providing functions to call the Linkup API endpoints using Python.
+
+    By default, each call opens its own connection to the API. To reuse connections from one call to
+    the next, use the client as a context manager: `with client:` for the synchronous methods,
+    `async with client:` for the asynchronous ones. A client can't be entered twice at the same
+    time.
 
     Args:
         api_key: The API key for the Linkup API. If None, the API key will be read from the
@@ -79,6 +135,12 @@ class LinkupClient:
     """
 
     __version__ = __version__
+
+    # HTTP clients kept open inside `with` and `async with` blocks, by process ID since a forked
+    # process must not use the connections of its parent. These are class attributes for clients
+    # pickled by a previous version of the SDK, which don't have them, to remain usable.
+    _http_clients: dict[int, _KeptHttpClient[httpx.Client]] | None = None
+    _async_http_clients: dict[int, _KeptHttpClient[httpx.AsyncClient]] | None = None
 
     def __init__(
         self,
@@ -107,6 +169,78 @@ class LinkupClient:
         self._base_url: str = base_url
         self._auth_header: str | None = auth_header
         self._extra_headers: dict[str, str] = dict(headers) if headers else {}
+
+    def __enter__(self) -> Self:
+        # Atomic operations, as several threads may enter at the same time
+        kept_clients: dict[int, _KeptHttpClient[httpx.Client]]
+        kept_clients = self.__dict__.setdefault("_http_clients", {})
+        pid = os.getpid()
+        if pid not in kept_clients:
+            kept_client = _KeptHttpClient(httpx.Client(**self._kept_http_client_kwargs()))
+            if kept_clients.setdefault(pid, kept_client) is kept_client:
+                return self
+            kept_client.http_client.close()
+        raise RuntimeError("The Linkup client is already open in a `with` block")
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: types.TracebackType | None,
+    ) -> None:
+        kept_client = (self._http_clients or {}).pop(os.getpid(), None)
+        if kept_client is not None and kept_client.leave():
+            kept_client.http_client.close()
+
+    async def __aenter__(self) -> Self:
+        # Atomic operations, as several threads may enter at the same time
+        kept_clients: dict[int, _KeptHttpClient[httpx.AsyncClient]]
+        kept_clients = self.__dict__.setdefault("_async_http_clients", {})
+        pid = os.getpid()
+        kept_client = kept_clients.get(pid)
+        if kept_client is not None and kept_client.abandon():
+            kept_clients.pop(pid, None)
+        if pid not in kept_clients:
+            kept_client = _KeptHttpClient(
+                httpx.AsyncClient(**self._kept_http_client_kwargs()), loop=self._get_running_loop()
+            )
+            if kept_clients.setdefault(pid, kept_client) is kept_client:
+                return self
+            await kept_client.http_client.aclose()
+        raise RuntimeError("The Linkup client is already open in an `async with` block")
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: types.TracebackType | None,
+    ) -> None:
+        kept_client = (self._async_http_clients or {}).pop(os.getpid(), None)
+        if kept_client is None or not kept_client.leave():
+            return
+        if kept_client.loop is self._get_running_loop():
+            await kept_client.http_client.aclose()
+        else:
+            # An async HTTP client can only be closed in its own event loop
+            warnings.warn(
+                "The Linkup client was left from another event loop than the one it was entered "
+                "in, so its connections were not closed",
+                ResourceWarning,
+                stacklevel=2,
+            )
+
+    def __getstate__(self) -> object:
+        # HTTP clients and event loops can be neither pickled nor copied
+        kept = ("_http_clients", "_async_http_clients")
+        # Copy the attributes first, as another thread may be entering a block
+        attributes = {k: v for k, v in self.__dict__.copy().items() if k not in kept}
+        state = super().__getstate__()
+        # The default state also includes the slots, for subclasses defining some
+        return (
+            (attributes, cast("tuple[Any, Any]", state)[1])
+            if isinstance(state, tuple)
+            else attributes
+        )
 
     @overload
     def search(
@@ -1298,6 +1432,83 @@ class LinkupClient:
                 base_headers["Authorization"] = f"Bearer {self._api_key.get_secret_value()}"
         return _merge_headers(base_headers, self._extra_headers, headers)
 
+    def _kept_http_client_kwargs(self) -> dict[str, Any]:
+        return {
+            "base_url": self._base_url,
+            # Headers are set on each request instead, not to keep the API key in the HTTP client
+            # Never store cookies, as they would be sent back in the next requests
+            "cookies": http.cookiejar.CookieJar(
+                policy=http.cookiejar.DefaultCookiePolicy(allowed_domains=[])
+            ),
+            # Never make a request wait for a connection: concurrency is up to the caller
+            # Above 100 connections, close them after each call: keeping hundreds of them makes the
+            # HTTP client much slower than opening new ones
+            # Keep idle connections for a minute, as the default of 5 seconds is often exceeded
+            # between calls, e.g. by an LLM call
+            "limits": httpx.Limits(
+                max_connections=None, max_keepalive_connections=100, keepalive_expiry=60
+            ),
+        }
+
+    @contextlib.contextmanager
+    def _http_client(
+        self, headers: Mapping[str, str]
+    ) -> Generator[tuple[httpx.Client, bool], None, None]:
+        """Provide the HTTP client to use for a call, and tell whether it is a kept one."""
+        kept_client = (self._http_clients or {}).get(os.getpid())
+        if kept_client is not None and kept_client.start_call():
+            try:
+                yield kept_client.http_client, True
+            finally:
+                if kept_client.end_call():
+                    kept_client.http_client.close()
+        else:
+            with httpx.Client(base_url=self._base_url, headers=headers) as http_client:
+                yield http_client, False
+
+    @contextlib.asynccontextmanager
+    async def _async_http_client(
+        self, headers: Mapping[str, str]
+    ) -> AsyncGenerator[tuple[httpx.AsyncClient, bool], None]:
+        """Provide the HTTP client to use for a call, and tell whether it is a kept one."""
+        kept_clients = self._async_http_clients or {}
+        pid = os.getpid()
+        kept_client = kept_clients.get(pid)
+        if (
+            kept_client is not None
+            # An async HTTP client can only be used in its own event loop
+            and kept_client.loop is not None
+            and kept_client.loop is self._get_running_loop()
+            and kept_client.start_call()
+        ):
+            try:
+                yield kept_client.http_client, True
+            except asyncio.CancelledError:
+                # httpx may keep the connection of a cancelled call open without ever reusing it, so
+                # use a new HTTP client from now on, and close this one once its calls are over
+                if kept_clients.get(pid) is kept_client:
+                    new_kept_client = _KeptHttpClient(
+                        httpx.AsyncClient(**self._kept_http_client_kwargs()), loop=kept_client.loop
+                    )
+                    # Creating it is slow enough for another thread to have left the block meanwhile
+                    if kept_clients.get(pid) is kept_client:
+                        kept_clients[pid] = new_kept_client
+                        kept_client.leave()
+                raise
+            finally:
+                if kept_client.end_call():
+                    await kept_client.http_client.aclose()
+        else:
+            async with httpx.AsyncClient(base_url=self._base_url, headers=headers) as http_client:
+                yield http_client, False
+
+    @staticmethod
+    def _get_running_loop() -> asyncio.AbstractEventLoop | None:
+        try:
+            return asyncio.get_running_loop()
+        except RuntimeError:  # Not running on asyncio, e.g. on trio which httpx also supports
+            return None
+
     def _request(
         self,
         method: str,
@@ -1310,12 +1521,14 @@ class LinkupClient:
     ) -> httpx.Response:
         request_headers = self._headers(headers)
         try:
-            with httpx.Client(base_url=self._base_url, headers=request_headers) as client:
+            with self._http_client(request_headers) as (client, is_kept_client):
                 request_kwargs: dict[str, Any] = {
                     "method": method,
                     "url": url,
                     "timeout": timeout,
                 }
+                if is_kept_client:
+                    request_kwargs["headers"] = request_headers
                 if json is not None:
                     request_kwargs["json"] = json
                 if params is not None:
@@ -1354,14 +1567,14 @@ class LinkupClient:
     ) -> httpx.Response:
         request_headers = self._headers(headers)
         try:
-            async with httpx.AsyncClient(
-                base_url=self._base_url, headers=request_headers
-            ) as client:
+            async with self._async_http_client(request_headers) as (client, is_kept_client):
                 request_kwargs: dict[str, Any] = {
                     "method": method,
                     "url": url,
                     "timeout": timeout,
                 }
+                if is_kept_client:
+                    request_kwargs["headers"] = request_headers
                 if json is not None:
                     request_kwargs["json"] = json
                 if params is not None:
