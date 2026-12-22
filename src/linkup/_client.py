@@ -59,7 +59,7 @@ from .x402._signer import _DefaultX402Signer
 if TYPE_CHECKING:
     import datetime as dt
     import types
-    from collections.abc import AsyncGenerator, Generator
+    from collections.abc import AsyncGenerator, Generator, Mapping
 
     from .x402 import LinkupX402Signer
 
@@ -127,6 +127,7 @@ class LinkupClient:
         auth_header: Custom header name to use for the API key (e.g. "Ocp-Apim-Subscription-Key").
             When set, the API key value is sent as <auth_header>: <api_key> instead of the default
             Authorization: Bearer <api_key>.
+        headers: Optional default HTTP headers to include in every request made by this client.
 
     Raises:
         ValueError: If the API key is not provided and not found in the environment variable.
@@ -147,6 +148,7 @@ class LinkupClient:
         base_url: str = "https://api.linkup.so/v1",
         x402_signer: LinkupX402Signer | None = None,
         auth_header: str | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> None:
         if api_key is not None and x402_signer is not None:
             raise ValueError("Cannot provide both api_key and x402_signer")
@@ -166,6 +168,7 @@ class LinkupClient:
 
         self._base_url: str = base_url
         self._auth_header: str | None = auth_header
+        self._extra_headers: dict[str, str] = dict(headers) if headers else {}
 
     def __enter__(self) -> Self:
         # Atomic operations, as several threads may enter at the same time
@@ -257,6 +260,7 @@ class LinkupClient:
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupSearchResults: ...
 
     @overload
@@ -277,6 +281,7 @@ class LinkupClient:
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupSourcedAnswer: ...
 
     @overload
@@ -297,6 +302,7 @@ class LinkupClient:
         include_inline_citations: bool | None = None,
         include_sources: Literal[False] | None = None,
         timeout: float | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> JSONObject: ...
 
     @overload
@@ -317,6 +323,7 @@ class LinkupClient:
         include_inline_citations: bool | None = None,
         include_sources: Literal[True],
         timeout: float | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupSearchStructuredResponse: ...
 
     @overload
@@ -337,6 +344,7 @@ class LinkupClient:
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> (
         LinkupSearchResults | LinkupSourcedAnswer | JSONObject | LinkupSearchStructuredResponse
     ): ...
@@ -358,6 +366,7 @@ class LinkupClient:
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupSearchResults | LinkupSourcedAnswer | JSONObject | LinkupSearchStructuredResponse:
         """Perform a web search using the Linkup API /search endpoint.
 
@@ -398,6 +407,7 @@ class LinkupClient:
                 include sources. This will modify the schema of the structured response.
             timeout: The timeout for the HTTP request, in seconds. If None, the request will have
                 no timeout.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             The Linkup API search result, which can have different types based on the parameters:
@@ -443,6 +453,7 @@ class LinkupClient:
             url="/search",
             json=params,
             timeout=timeout,
+            headers=headers,
         )
 
         return self._parse_search_response(
@@ -469,6 +480,7 @@ class LinkupClient:
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupSearchResults: ...
 
     @overload
@@ -489,6 +501,7 @@ class LinkupClient:
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupSourcedAnswer: ...
 
     @overload
@@ -509,6 +522,7 @@ class LinkupClient:
         include_inline_citations: bool | None = None,
         include_sources: Literal[False] | None = None,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
+        headers: Mapping[str, str] | None = None,
     ) -> JSONObject: ...
 
     @overload
@@ -529,6 +543,7 @@ class LinkupClient:
         include_inline_citations: bool | None = None,
         include_sources: Literal[True],
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupSearchStructuredResponse: ...
 
     @overload
@@ -549,6 +564,7 @@ class LinkupClient:
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
+        headers: Mapping[str, str] | None = None,
     ) -> (
         LinkupSearchResults | LinkupSourcedAnswer | JSONObject | LinkupSearchStructuredResponse
     ): ...
@@ -570,6 +586,7 @@ class LinkupClient:
         include_inline_citations: bool | None = None,
         include_sources: bool | None = None,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupSearchResults | LinkupSourcedAnswer | JSONObject | LinkupSearchStructuredResponse:
         """Asynchronously perform a web search using the Linkup API /search endpoint.
 
@@ -610,6 +627,7 @@ class LinkupClient:
                 include sources. This will modify the schema of the structured response.
             timeout: The timeout for the HTTP request, in seconds. If None, the request will have
                 no timeout.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             The Linkup API search result, which can have different types based on the parameters:
@@ -655,6 +673,7 @@ class LinkupClient:
             url="/search",
             json=params,
             timeout=timeout,
+            headers=headers,
         )
 
         return self._parse_search_response(
@@ -675,6 +694,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         timeout: float | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupResearchTask:
         """Create an asynchronous research task using the Linkup API /research endpoint.
 
@@ -701,6 +721,7 @@ class LinkupClient:
             include_domains: Domains to restrict the research sources to.
             timeout: The timeout for the HTTP request, in seconds. If None, the request will have
                 no timeout.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             The newly created research task, with "pending" status and no output.
@@ -736,6 +757,7 @@ class LinkupClient:
             url="/research",
             json=params,
             timeout=timeout,
+            headers=headers,
         )
 
         return self._parse_research_task(response.json())
@@ -752,6 +774,7 @@ class LinkupClient:
         exclude_domains: list[str] | None = None,
         include_domains: list[str] | None = None,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupResearchTask:
         """Asynchronously create a research task using the Linkup API /research endpoint.
 
@@ -778,6 +801,7 @@ class LinkupClient:
             include_domains: Domains to restrict the research sources to.
             timeout: The timeout for the HTTP request, in seconds. If None, the request will have
                 no timeout.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             The newly created research task, with "pending" status and no output.
@@ -813,6 +837,7 @@ class LinkupClient:
             url="/research",
             json=params,
             timeout=timeout,
+            headers=headers,
         )
 
         return self._parse_research_task(response.json())
@@ -824,6 +849,7 @@ class LinkupClient:
         sort_by: Literal["createdAt", "updatedAt"] | None = None,
         sort_direction: Literal["asc", "desc"] | None = None,
         timeout: float | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupResearchTasksPage:
         """List research tasks for the authenticated organization.
 
@@ -836,6 +862,7 @@ class LinkupClient:
                 default is used.
             timeout: The timeout for the HTTP request, in seconds. If None, the request will have
                 no timeout.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             A paginated page of research tasks.
@@ -856,6 +883,7 @@ class LinkupClient:
                 sort_direction=sort_direction,
             ),
             timeout=timeout,
+            headers=headers,
         )
 
         return self._parse_research_tasks_page(response.json())
@@ -867,6 +895,7 @@ class LinkupClient:
         sort_by: Literal["createdAt", "updatedAt"] | None = None,
         sort_direction: Literal["asc", "desc"] | None = None,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupResearchTasksPage:
         """Asynchronously list research tasks for the authenticated organization.
 
@@ -879,6 +908,7 @@ class LinkupClient:
                 default is used.
             timeout: The timeout for the HTTP request, in seconds. If None, the request will have
                 no timeout.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             A paginated page of research tasks.
@@ -899,17 +929,24 @@ class LinkupClient:
                 sort_direction=sort_direction,
             ),
             timeout=timeout,
+            headers=headers,
         )
 
         return self._parse_research_tasks_page(response.json())
 
-    def get_research(self, research_id: str, timeout: float | None = None) -> LinkupResearchTask:
+    def get_research(
+        self,
+        research_id: str,
+        timeout: float | None = None,
+        headers: Mapping[str, str] | None = None,
+    ) -> LinkupResearchTask:
         """Retrieve a single research task by identifier.
 
         Args:
             research_id: The identifier of the research task to retrieve.
             timeout: The timeout for the HTTP request, in seconds. If None, the request will have
                 no timeout.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             The requested research task.
@@ -925,6 +962,7 @@ class LinkupClient:
             method="GET",
             url=f"/research/{research_id}",
             timeout=timeout,
+            headers=headers,
         )
 
         return self._parse_research_task(response.json())
@@ -933,6 +971,7 @@ class LinkupClient:
         self,
         research_id: str,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupResearchTask:
         """Asynchronously retrieve a single research task by identifier.
 
@@ -940,6 +979,7 @@ class LinkupClient:
             research_id: The identifier of the research task to retrieve.
             timeout: The timeout for the HTTP request, in seconds. If None, the request will have
                 no timeout.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             The requested research task.
@@ -955,12 +995,16 @@ class LinkupClient:
             method="GET",
             url=f"/research/{research_id}",
             timeout=timeout,
+            headers=headers,
         )
 
         return self._parse_research_task(response.json())
 
     def create_tasks(
-        self, tasks: list[LinkupTaskInput], timeout: float | None = None
+        self,
+        tasks: list[LinkupTaskInput],
+        timeout: float | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> list[LinkupTask]:
         """Create a mixed batch of search, fetch, and research tasks.
 
@@ -969,6 +1013,7 @@ class LinkupClient:
                 LinkupFetchTaskInput, and LinkupResearchTaskInput.
             timeout: The timeout for the HTTP request, in seconds. If None, the request will have
                 no timeout.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             The newly created tasks with "pending" status and no output.
@@ -990,6 +1035,7 @@ class LinkupClient:
             url="/tasks",
             json=self._get_tasks_payload(tasks),
             timeout=timeout,
+            headers=headers,
         )
 
         response_data = cast("list[dict[str, Any]]", response.json())
@@ -999,6 +1045,7 @@ class LinkupClient:
         self,
         tasks: list[LinkupTaskInput],
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
+        headers: Mapping[str, str] | None = None,
     ) -> list[LinkupTask]:
         """Asynchronously create a mixed batch of search, fetch, and research tasks.
 
@@ -1007,6 +1054,7 @@ class LinkupClient:
                 LinkupFetchTaskInput, and LinkupResearchTaskInput.
             timeout: The timeout for the HTTP request, in seconds. If None, the request will have
                 no timeout.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             The newly created tasks with "pending" status and no output.
@@ -1028,6 +1076,7 @@ class LinkupClient:
             url="/tasks",
             json=self._get_tasks_payload(tasks),
             timeout=timeout,
+            headers=headers,
         )
 
         response_data = cast("list[dict[str, Any]]", response.json())
@@ -1046,6 +1095,7 @@ class LinkupClient:
         | list[Literal["search", "fetch", "research"]]
         | None = None,
         timeout: float | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupTasksPage:
         """List tasks for the authenticated organization.
 
@@ -1060,6 +1110,7 @@ class LinkupClient:
             task_type: One or more task types to filter by. If None, no task type filter is sent.
             timeout: The timeout for the HTTP request, in seconds. If None, the request will have
                 no timeout.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             A paginated page of tasks with pagination metadata and quota information.
@@ -1083,6 +1134,7 @@ class LinkupClient:
                 task_type=task_type,
             ),
             timeout=timeout,
+            headers=headers,
         )
 
         return self._parse_tasks_page(response.json())
@@ -1100,6 +1152,7 @@ class LinkupClient:
         | list[Literal["search", "fetch", "research"]]
         | None = None,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupTasksPage:
         """Asynchronously list tasks for the authenticated organization.
 
@@ -1114,6 +1167,7 @@ class LinkupClient:
             task_type: One or more task types to filter by. If None, no task type filter is sent.
             timeout: The timeout for the HTTP request, in seconds. If None, the request will have
                 no timeout.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             A paginated page of tasks with pagination metadata and quota information.
@@ -1137,17 +1191,24 @@ class LinkupClient:
                 task_type=task_type,
             ),
             timeout=timeout,
+            headers=headers,
         )
 
         return self._parse_tasks_page(response.json())
 
-    def get_task(self, task_id: str, timeout: float | None = None) -> LinkupTask:
+    def get_task(
+        self,
+        task_id: str,
+        timeout: float | None = None,
+        headers: Mapping[str, str] | None = None,
+    ) -> LinkupTask:
         """Retrieve a single task by identifier.
 
         Args:
             task_id: The identifier of the task to retrieve.
             timeout: The timeout for the HTTP request, in seconds. If None, the request will have
                 no timeout.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             The requested task, parsed according to its task type.
@@ -1163,6 +1224,7 @@ class LinkupClient:
             method="GET",
             url=f"/tasks/{task_id}",
             timeout=timeout,
+            headers=headers,
         )
 
         return self._parse_task(cast("dict[str, Any]", response.json()))
@@ -1171,6 +1233,7 @@ class LinkupClient:
         self,
         task_id: str,
         timeout: float | None = None,  # ruff: ignore[async-function-with-timeout]
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupTask:
         """Asynchronously retrieve a single task by identifier.
 
@@ -1178,6 +1241,7 @@ class LinkupClient:
             task_id: The identifier of the task to retrieve.
             timeout: The timeout for the HTTP request, in seconds. If None, the request will have
                 no timeout.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             The requested task, parsed according to its task type.
@@ -1193,6 +1257,7 @@ class LinkupClient:
             method="GET",
             url=f"/tasks/{task_id}",
             timeout=timeout,
+            headers=headers,
         )
 
         return self._parse_task(cast("dict[str, Any]", response.json()))
@@ -1208,6 +1273,7 @@ class LinkupClient:
         mode: Literal["standard", "pro"] | None = None,
         schema: type[pydantic.BaseModel] | dict[str, Any] | str | None = None,
         instructions: str | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupFetchResponse:
         """Fetch the content of a web page using the Linkup API /fetch endpoint.
 
@@ -1232,6 +1298,7 @@ class LinkupClient:
                 Supported formats are a pydantic.BaseModel, a Python dictionary, or a JSON string.
             instructions: Optional instructions guiding structured data extraction if schema is
                 passed.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             The response of the web page fetch, containing the web page content.
@@ -1269,6 +1336,7 @@ class LinkupClient:
             url="/fetch",
             json=params,
             timeout=timeout,
+            headers=headers,
         )
 
         return self._parse_fetch_response(response_data=response.json())
@@ -1284,6 +1352,7 @@ class LinkupClient:
         mode: Literal["standard", "pro"] | None = None,
         schema: type[pydantic.BaseModel] | dict[str, Any] | str | None = None,
         instructions: str | None = None,
+        headers: Mapping[str, str] | None = None,
     ) -> LinkupFetchResponse:
         """Asynchronously fetch the content of a web page using the Linkup API /fetch endpoint.
 
@@ -1308,6 +1377,7 @@ class LinkupClient:
                 Supported formats are a pydantic.BaseModel, a Python dictionary, or a JSON string.
             instructions: Optional instructions guiding structured data extraction if schema is
                 passed.
+            headers: Optional HTTP headers to include in this request, overriding client defaults.
 
         Returns:
             The response of the web page fetch, containing the web page content.
@@ -1345,6 +1415,7 @@ class LinkupClient:
             url="/fetch",
             json=params,
             timeout=timeout,
+            headers=headers,
         )
 
         return self._parse_fetch_response(response_data=response.json())
@@ -1352,14 +1423,14 @@ class LinkupClient:
     def _user_agent(self) -> str:  # pragma: no cover
         return f"Linkup-Python/{self.__version__}"
 
-    def _headers(self) -> dict[str, str]:  # pragma: no cover
-        headers: dict[str, str] = {"User-Agent": self._user_agent()}
+    def _headers(self, headers: Mapping[str, str] | None = None) -> dict[str, str]:
+        base_headers: dict[str, str] = {"User-Agent": self._user_agent()}
         if self._api_key is not None:
             if self._auth_header is not None:
-                headers[self._auth_header] = self._api_key.get_secret_value()
+                base_headers[self._auth_header] = self._api_key.get_secret_value()
             else:
-                headers["Authorization"] = f"Bearer {self._api_key.get_secret_value()}"
-        return headers
+                base_headers["Authorization"] = f"Bearer {self._api_key.get_secret_value()}"
+        return _merge_headers(base_headers, self._extra_headers, headers)
 
     def _kept_http_client_kwargs(self) -> dict[str, Any]:
         return {
@@ -1380,7 +1451,9 @@ class LinkupClient:
         }
 
     @contextlib.contextmanager
-    def _http_client(self) -> Generator[tuple[httpx.Client, bool], None, None]:
+    def _http_client(
+        self, headers: Mapping[str, str]
+    ) -> Generator[tuple[httpx.Client, bool], None, None]:
         """Provide the HTTP client to use for a call, and tell whether it is a kept one."""
         kept_client = (self._http_clients or {}).get(os.getpid())
         if kept_client is not None and kept_client.start_call():
@@ -1390,11 +1463,13 @@ class LinkupClient:
                 if kept_client.end_call():
                     kept_client.http_client.close()
         else:
-            with httpx.Client(base_url=self._base_url, headers=self._headers()) as http_client:
+            with httpx.Client(base_url=self._base_url, headers=headers) as http_client:
                 yield http_client, False
 
     @contextlib.asynccontextmanager
-    async def _async_http_client(self) -> AsyncGenerator[tuple[httpx.AsyncClient, bool], None]:
+    async def _async_http_client(
+        self, headers: Mapping[str, str]
+    ) -> AsyncGenerator[tuple[httpx.AsyncClient, bool], None]:
         """Provide the HTTP client to use for a call, and tell whether it is a kept one."""
         kept_clients = self._async_http_clients or {}
         pid = os.getpid()
@@ -1424,9 +1499,7 @@ class LinkupClient:
                 if kept_client.end_call():
                     await kept_client.http_client.aclose()
         else:
-            async with httpx.AsyncClient(
-                base_url=self._base_url, headers=self._headers()
-            ) as http_client:
+            async with httpx.AsyncClient(base_url=self._base_url, headers=headers) as http_client:
                 yield http_client, False
 
     @staticmethod
@@ -1444,16 +1517,18 @@ class LinkupClient:
         json: dict[str, Any] | list[dict[str, Any]] | None = None,
         params: dict[str, Any] | None = None,
         timeout: float | None,
+        headers: Mapping[str, str] | None = None,
     ) -> httpx.Response:
+        request_headers = self._headers(headers)
         try:
-            with self._http_client() as (client, is_kept_client):
+            with self._http_client(request_headers) as (client, is_kept_client):
                 request_kwargs: dict[str, Any] = {
                     "method": method,
                     "url": url,
                     "timeout": timeout,
                 }
                 if is_kept_client:
-                    request_kwargs["headers"] = self._headers()
+                    request_kwargs["headers"] = request_headers
                 if json is not None:
                     request_kwargs["json"] = json
                 if params is not None:
@@ -1470,6 +1545,7 @@ class LinkupClient:
                         json=json,
                         params=params,
                         timeout=timeout,
+                        headers=request_headers,
                     )
         except httpx.TimeoutException as e:
             raise LinkupTimeoutError(
@@ -1487,16 +1563,18 @@ class LinkupClient:
         json: dict[str, Any] | list[dict[str, Any]] | None = None,
         params: dict[str, Any] | None = None,
         timeout: float | None,  # ruff: ignore[async-function-with-timeout]
+        headers: Mapping[str, str] | None = None,
     ) -> httpx.Response:
+        request_headers = self._headers(headers)
         try:
-            async with self._async_http_client() as (client, is_kept_client):
+            async with self._async_http_client(request_headers) as (client, is_kept_client):
                 request_kwargs: dict[str, Any] = {
                     "method": method,
                     "url": url,
                     "timeout": timeout,
                 }
                 if is_kept_client:
-                    request_kwargs["headers"] = self._headers()
+                    request_kwargs["headers"] = request_headers
                 if json is not None:
                     request_kwargs["json"] = json
                 if params is not None:
@@ -1513,6 +1591,7 @@ class LinkupClient:
                         json=json,
                         params=params,
                         timeout=timeout,
+                        headers=request_headers,
                     )
         except httpx.TimeoutException as e:
             raise LinkupTimeoutError(
@@ -1531,6 +1610,7 @@ class LinkupClient:
         json: dict[str, Any] | list[dict[str, Any]] | None,
         params: dict[str, Any] | None,
         timeout: float | None,
+        headers: Mapping[str, str],
     ) -> httpx.Response:
         if self._x402_signer is None:
             raise RuntimeError("x402 signer is not configured")
@@ -1554,7 +1634,7 @@ class LinkupClient:
                 f"Original error: {e}."
             ) from e
 
-        merged_headers = {**self._headers(), **payment_headers}
+        merged_headers = _merge_headers(headers, payment_headers)
         request_kwargs: dict[str, Any] = {
             "method": method,
             "url": url,
@@ -1581,6 +1661,7 @@ class LinkupClient:
         json: dict[str, Any] | list[dict[str, Any]] | None,
         params: dict[str, Any] | None,
         timeout: float | None,  # ruff: ignore[async-function-with-timeout]
+        headers: Mapping[str, str],
     ) -> httpx.Response:
         if self._x402_signer is None:
             raise RuntimeError("x402 signer is not configured")
@@ -1604,7 +1685,7 @@ class LinkupClient:
                 f"Original error: {e}."
             ) from e
 
-        merged_headers = {**self._headers(), **payment_headers}
+        merged_headers = _merge_headers(headers, payment_headers)
         request_kwargs: dict[str, Any] = {
             "method": method,
             "url": url,
@@ -2116,3 +2197,19 @@ class LinkupClient:
                 "data": [self._parse_task(task) for task in response_data["data"]],
             }
         )
+
+
+def _merge_headers(*header_maps: Mapping[str, str] | None) -> dict[str, str]:
+    merged: dict[str, str] = {}
+    lower_to_key: dict[str, str] = {}
+    for header_map in header_maps:
+        if not header_map:
+            continue
+        for key, value in header_map.items():
+            lower_key = key.lower()
+            existing_key = lower_to_key.get(lower_key)
+            if existing_key is not None and existing_key != key:
+                del merged[existing_key]
+            merged[key] = value
+            lower_to_key[lower_key] = key
+    return merged

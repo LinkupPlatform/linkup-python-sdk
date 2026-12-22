@@ -33,6 +33,7 @@ class _Server(http.server.ThreadingHTTPServer):
         self.closed_connection_count = 0
         self.authorization_headers: list[str | None] = []
         self.cookie_headers: list[str | None] = []
+        self.custom_headers: list[tuple[str | None, str | None]] = []
         self.response_started = threading.Event()
 
     @property
@@ -56,6 +57,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self.rfile.read(int(self.headers["Content-Length"]))
         self.server.authorization_headers.append(self.headers["Authorization"])
         self.server.cookie_headers.append(self.headers["Cookie"])
+        self.server.custom_headers.append((self.headers["X-Client"], self.headers["X-Request"]))
         if self.server.drop_requests:
             self.close_connection = True
             return
@@ -217,7 +219,7 @@ def test_client_pickled_by_previous_version_is_usable(server: _Server) -> None:
     client = linkup.Client(api_key="key", base_url=server.base_url)
     previous_version_state = {
         name: vars(client)[name]
-        for name in ("_x402_signer", "_api_key", "_base_url", "_auth_header")
+        for name in ("_x402_signer", "_api_key", "_base_url", "_auth_header", "_extra_headers")
     }
     unpickled_client = linkup.Client.__new__(linkup.Client)
     vars(unpickled_client).update(previous_version_state)  # What pickle does
@@ -644,3 +646,30 @@ async def test_async_context_manager_can_be_left_while_a_request_is_cancelled(
 
     async with client:  # Not considered as already open
         await _async_search(client)
+
+
+def test_requests_send_custom_headers_in_context_manager(server: _Server) -> None:
+    with linkup.Client(
+        api_key="key", base_url=server.base_url, headers={"X-Client": "client"}
+    ) as client:
+        _search(client)
+        client.search(
+            query="query", depth="fast", output_type="searchResults", headers={"X-Request": "call"}
+        )
+
+    assert server.custom_headers == [("client", None), ("client", "call")]
+    assert server.connection_count == 1
+
+
+@pytest.mark.asyncio
+async def test_async_requests_send_custom_headers_in_context_manager(server: _Server) -> None:
+    async with linkup.Client(
+        api_key="key", base_url=server.base_url, headers={"X-Client": "client"}
+    ) as client:
+        await _async_search(client)
+        await client.async_search(
+            query="query", depth="fast", output_type="searchResults", headers={"X-Request": "call"}
+        )
+
+    assert server.custom_headers == [("client", None), ("client", "call")]
+    assert server.connection_count == 1
