@@ -1,7 +1,19 @@
 """Linkup custom errors."""
 
+from __future__ import annotations
 
-class LinkupInvalidRequestError(Exception):
+import httpx
+
+
+class LinkupError(Exception):
+    """Base exception for Linkup SDK errors."""
+
+    def __init__(self, *args: object) -> None:
+        super().__init__(*args)
+        self.headers: httpx.Headers = httpx.Headers()
+
+
+class LinkupInvalidRequestError(LinkupError):
     """Invalid request error, raised when the Linkup API returns a 400 status code.
 
     It is returned by the Linkup API when the request is invalid, typically when a mandatory
@@ -11,7 +23,7 @@ class LinkupInvalidRequestError(Exception):
     pass
 
 
-class LinkupNoResultError(Exception):
+class LinkupNoResultError(LinkupError):
     """No result error, raised when the Linkup API returns a 400 status code.
 
     It is returned by the Linkup API when the search query did not yield any result.
@@ -20,7 +32,7 @@ class LinkupNoResultError(Exception):
     pass
 
 
-class LinkupAuthenticationError(Exception):
+class LinkupAuthenticationError(LinkupError):
     """Authentication error, raised when the Linkup API returns a 401 or 403 status code.
 
     It is returned when there is an authentication issue, typically when the API key is not valid.
@@ -29,13 +41,13 @@ class LinkupAuthenticationError(Exception):
     pass
 
 
-class LinkupIpNotWhitelistedError(Exception):
+class LinkupIpNotWhitelistedError(LinkupError):
     """IP whitelist error, raised when the request IP is not allowed by the API key."""
 
     pass
 
 
-class LinkupPaymentRequiredError(Exception):
+class LinkupPaymentRequiredError(LinkupError):
     """Payment required error, raised when the Linkup API returns a 402 status code.
 
     It is returned when the endpoint requires x402 payment and either no signer is
@@ -45,7 +57,7 @@ class LinkupPaymentRequiredError(Exception):
     pass
 
 
-class LinkupInsufficientCreditError(Exception):
+class LinkupInsufficientCreditError(LinkupError):
     """Insufficient credit error, raised when the Linkup API returns a 429 status code.
 
     It is returned when you have run out of credits.
@@ -54,7 +66,7 @@ class LinkupInsufficientCreditError(Exception):
     pass
 
 
-class LinkupTooManyRequestsError(Exception):
+class LinkupTooManyRequestsError(LinkupError):
     """Too many requests error, raised when the Linkup API returns a 429 status code.
 
     It is returned when you are sending too many requests at a time.
@@ -63,7 +75,7 @@ class LinkupTooManyRequestsError(Exception):
     pass
 
 
-class LinkupFailedFetchError(Exception):
+class LinkupFailedFetchError(LinkupError):
     """Failed fetch error, raised when the Linkup API search returns a 400 status code.
 
     It is returned when the Linkup API failed to fetch the content of an URL due to technical
@@ -73,7 +85,7 @@ class LinkupFailedFetchError(Exception):
     pass
 
 
-class LinkupFetchResponseTooLargeError(Exception):
+class LinkupFetchResponseTooLargeError(LinkupError):
     """Fetch response too large error, raised when the Linkup API search returns a 400 status code.
 
     It is returned when the Linkup API can't return the full response because it is too large.
@@ -82,7 +94,7 @@ class LinkupFetchResponseTooLargeError(Exception):
     pass
 
 
-class LinkupFetchTargetNotFoundError(Exception):
+class LinkupFetchTargetNotFoundError(LinkupError):
     """Fetch target not found error.
 
     Raised when the API reports that the target URL was not found.
@@ -91,7 +103,7 @@ class LinkupFetchTargetNotFoundError(Exception):
     pass
 
 
-class LinkupFetchTargetUnreachableError(Exception):
+class LinkupFetchTargetUnreachableError(LinkupError):
     """Fetch target unreachable error, raised when the Linkup API returns a 400 status code.
 
     It is returned when the Linkup API cannot connect to the requested target URL, such as when
@@ -101,7 +113,7 @@ class LinkupFetchTargetUnreachableError(Exception):
     pass
 
 
-class LinkupFetchUnsupportedContentTypeError(Exception):
+class LinkupFetchUnsupportedContentTypeError(LinkupError):
     """Unsupported fetch content type error, raised when the Linkup API returns a 400 status code.
 
     It is returned when the URL resolves to a content type that Linkup cannot convert into a web
@@ -121,7 +133,7 @@ class LinkupFetchUrlIsFileError(LinkupFetchUnsupportedContentTypeError):
     pass
 
 
-class LinkupBudgetLimitExceededError(Exception):
+class LinkupBudgetLimitExceededError(LinkupError):
     """Budget limit exceeded error, raised when the Linkup API returns a 429 status code.
 
     It is returned when the API key has reached its configured budget limit.
@@ -130,7 +142,7 @@ class LinkupBudgetLimitExceededError(Exception):
     pass
 
 
-class LinkupTasksQueueLimitExceededError(Exception):
+class LinkupTasksQueueLimitExceededError(LinkupError):
     """Tasks queue limit exceeded error, raised when the Linkup API returns a 429 status code.
 
     It is returned when too many tasks are already pending or processing for the organization.
@@ -139,7 +151,7 @@ class LinkupTasksQueueLimitExceededError(Exception):
     pass
 
 
-class LinkupTaskNotFoundError(Exception):
+class LinkupTaskNotFoundError(LinkupError):
     """Task not found error, raised when the Linkup API returns a 404 status code.
 
     It is returned when a task or research task identifier does not exist.
@@ -148,13 +160,13 @@ class LinkupTaskNotFoundError(Exception):
     pass
 
 
-class LinkupRequestDeadlineExceededError(Exception):
+class LinkupRequestDeadlineExceededError(LinkupError):
     """Request deadline error, raised when the Linkup API returns a 504 status code."""
 
     pass
 
 
-class LinkupTimeoutError(Exception):
+class LinkupTimeoutError(LinkupError):
     """Timeout error, raised when the HTTP request to the Linkup API times out.
 
     It is raised when a timeout is specified and the request exceeds the given duration.
@@ -163,13 +175,13 @@ class LinkupTimeoutError(Exception):
     pass
 
 
-class LinkupUnknownError(Exception):
+class LinkupUnknownError(LinkupError):
     """Unknown error, raised when the Linkup API returns an unknown status code."""
 
     pass
 
 
-class LinkupUnsupportedTaskTypeError(Exception):
+class LinkupUnsupportedTaskTypeError(LinkupError):
     """Unsupported task type error, raised when a task type is not supported by this SDK."""
 
     pass

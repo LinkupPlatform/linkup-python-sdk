@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import functools
 import json
 import os
-from typing import TYPE_CHECKING, Any, Literal, cast, overload
+from contextvars import ContextVar
+from typing import TYPE_CHECKING, Any, Literal, ParamSpec, TypeVar, cast, overload
 
 import httpx
 import pydantic
@@ -12,6 +14,7 @@ import pydantic
 from ._errors import (
     LinkupAuthenticationError,
     LinkupBudgetLimitExceededError,
+    LinkupError,
     LinkupFailedFetchError,
     LinkupFetchResponseTooLargeError,
     LinkupFetchTargetNotFoundError,
@@ -36,6 +39,7 @@ from ._types import (
     LinkupFetchResponse,
     LinkupFetchTask,
     LinkupFetchTaskInput,
+    LinkupRawResponse,
     LinkupResearchTask,
     LinkupResearchTaskInput,
     LinkupResearchTasksPage,
@@ -53,9 +57,13 @@ from .x402._signer import _DefaultX402Signer
 
 if TYPE_CHECKING:
     import datetime as dt
-    from collections.abc import Mapping
+    from collections.abc import Callable, Coroutine, Mapping
 
     from .x402 import LinkupX402Signer
+
+_P = ParamSpec("_P")
+_T = TypeVar("_T")
+_last_response: ContextVar[httpx.Response | None] = ContextVar("_last_response", default=None)
 
 
 class LinkupClient:
@@ -107,6 +115,11 @@ class LinkupClient:
         self._base_url: str = base_url
         self._auth_header: str | None = auth_header
         self._extra_headers: dict[str, str] = dict(headers) if headers else {}
+
+    @property
+    def with_raw_response(self) -> _RawResponseClient:
+        """Return a client view whose methods return LinkupRawResponse."""
+        return _RawResponseClient(self)
 
     @overload
     def search(
@@ -1324,7 +1337,7 @@ class LinkupClient:
                     **request_kwargs,
                 )
                 if response.status_code == 402 and self._x402_signer is not None:
-                    return self._handle_x402_payment(
+                    response = self._handle_x402_payment(
                         client=client,
                         response=response,
                         method=method,
@@ -1340,6 +1353,7 @@ class LinkupClient:
             ) from e
         if response.status_code != 200:
             self._raise_linkup_error(response=response)
+        _last_response.set(response)
         return response
 
     async def _async_request(
@@ -1370,7 +1384,7 @@ class LinkupClient:
                     **request_kwargs,
                 )
                 if response.status_code == 402 and self._x402_signer is not None:
-                    return await self._async_handle_x402_payment(
+                    response = await self._async_handle_x402_payment(
                         client=client,
                         response=response,
                         method=method,
@@ -1386,6 +1400,7 @@ class LinkupClient:
             ) from e
         if response.status_code != 200:
             self._raise_linkup_error(response=response)
+        _last_response.set(response)
         return response
 
     def _handle_x402_payment(
@@ -1415,11 +1430,13 @@ class LinkupClient:
                     response_body=response.content,
                 )
         except Exception as e:
-            raise LinkupPaymentRequiredError(
+            err = LinkupPaymentRequiredError(
                 "The Linkup API returned a payment required error (402). "
                 "x402 payment signing failed.\n"
                 f"Original error: {e}."
-            ) from e
+            )
+            err.headers = response.headers
+            raise err from e
 
         merged_headers = _merge_headers(headers, payment_headers)
         request_kwargs: dict[str, Any] = {
@@ -1466,11 +1483,13 @@ class LinkupClient:
                     response_body=response.content,
                 )
         except Exception as e:
-            raise LinkupPaymentRequiredError(
+            err = LinkupPaymentRequiredError(
                 "The Linkup API returned a payment required error (402). "
                 "x402 payment signing failed.\n"
                 f"Original error: {e}."
-            ) from e
+            )
+            err.headers = response.headers
+            raise err from e
 
         merged_headers = _merge_headers(headers, payment_headers)
         request_kwargs: dict[str, Any] = {
@@ -1491,6 +1510,13 @@ class LinkupClient:
         return retry_response
 
     def _raise_linkup_error(self, response: httpx.Response) -> None:
+        try:
+            self._raise_linkup_error_from_response(response)
+        except LinkupError as err:
+            err.headers = response.headers
+            raise
+
+    def _raise_linkup_error_from_response(self, response: httpx.Response) -> None:
         try:
             error_data = response.json()
         except ValueError:
@@ -1984,6 +2010,61 @@ class LinkupClient:
                 "data": [self._parse_task(task) for task in response_data["data"]],
             }
         )
+
+
+def _wrap_last_response(data: _T) -> LinkupRawResponse[_T]:
+    response = _last_response.get()
+    if response is None:  # pragma: no cover
+        raise AssertionError("Code is unreachable")
+    return LinkupRawResponse(data=data, headers=response.headers, status_code=response.status_code)
+
+
+def _raw(method: Callable[_P, _T]) -> Callable[_P, LinkupRawResponse[_T]]:
+    @functools.wraps(method)
+    def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> LinkupRawResponse[_T]:
+        token = _last_response.set(None)
+        try:
+            return _wrap_last_response(method(*args, **kwargs))
+        finally:
+            _last_response.reset(token)
+
+    return wrapper
+
+
+def _async_raw(
+    method: Callable[_P, Coroutine[Any, Any, _T]],
+) -> Callable[_P, Coroutine[Any, Any, LinkupRawResponse[_T]]]:
+    @functools.wraps(method)
+    async def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> LinkupRawResponse[_T]:
+        token = _last_response.set(None)
+        try:
+            return _wrap_last_response(await method(*args, **kwargs))
+        finally:
+            _last_response.reset(token)
+
+    return wrapper
+
+
+class _RawResponseClient:
+    """Wrapper around LinkupClient whose methods return LinkupRawResponse."""
+
+    def __init__(self, client: LinkupClient) -> None:
+        self.search = _raw(client.search)
+        self.async_search = _async_raw(client.async_search)
+        self.fetch = _raw(client.fetch)
+        self.async_fetch = _async_raw(client.async_fetch)
+        self.research = _raw(client.research)
+        self.async_research = _async_raw(client.async_research)
+        self.list_research = _raw(client.list_research)
+        self.async_list_research = _async_raw(client.async_list_research)
+        self.get_research = _raw(client.get_research)
+        self.async_get_research = _async_raw(client.async_get_research)
+        self.create_tasks = _raw(client.create_tasks)
+        self.async_create_tasks = _async_raw(client.async_create_tasks)
+        self.list_tasks = _raw(client.list_tasks)
+        self.async_list_tasks = _async_raw(client.async_list_tasks)
+        self.get_task = _raw(client.get_task)
+        self.async_get_task = _async_raw(client.async_get_task)
 
 
 def _merge_headers(*header_maps: Mapping[str, str] | None) -> dict[str, str]:

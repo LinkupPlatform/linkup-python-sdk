@@ -2,6 +2,7 @@ from ._client import LinkupClient
 from ._errors import (
     LinkupAuthenticationError,
     LinkupBudgetLimitExceededError,
+    LinkupError,
     LinkupFailedFetchError,
     LinkupFetchResponseTooLargeError,
     LinkupFetchTargetNotFoundError,
@@ -27,6 +28,7 @@ from ._types import (
     LinkupFetchResponse,
     LinkupFetchTask,
     LinkupFetchTaskInput,
+    LinkupRawResponse,
     LinkupResearchTask,
     LinkupResearchTaskInput,
     LinkupResearchTasksPage,
@@ -50,6 +52,7 @@ from ._version import __version__
 AuthenticationError = LinkupAuthenticationError
 BudgetLimitExceededError = LinkupBudgetLimitExceededError
 Client = LinkupClient
+Error = LinkupError
 FailedFetchError = LinkupFailedFetchError
 FetchImageExtraction = LinkupFetchImageExtraction
 FetchResponse = LinkupFetchResponse
@@ -65,6 +68,7 @@ InvalidRequestError = LinkupInvalidRequestError
 IpNotWhitelistedError = LinkupIpNotWhitelistedError
 NoResultError = LinkupNoResultError
 PaymentRequiredError = LinkupPaymentRequiredError
+RawResponse = LinkupRawResponse
 RequestDeadlineExceededError = LinkupRequestDeadlineExceededError
 ResearchTask = LinkupResearchTask
 ResearchTaskInput = LinkupResearchTaskInput
@@ -93,6 +97,7 @@ __all__ = [
     "AuthenticationError",
     "BudgetLimitExceededError",
     "Client",
+    "Error",
     "FailedFetchError",
     "FetchImageExtraction",
     "FetchResponse",
@@ -110,6 +115,7 @@ __all__ = [
     "LinkupAuthenticationError",
     "LinkupBudgetLimitExceededError",
     "LinkupClient",
+    "LinkupError",
     "LinkupFailedFetchError",
     "LinkupFetchImageExtraction",
     "LinkupFetchResponse",
@@ -125,6 +131,7 @@ __all__ = [
     "LinkupIpNotWhitelistedError",
     "LinkupNoResultError",
     "LinkupPaymentRequiredError",
+    "LinkupRawResponse",
     "LinkupRequestDeadlineExceededError",
     "LinkupResearchTask",
     "LinkupResearchTaskInput",
@@ -150,6 +157,7 @@ __all__ = [
     "LinkupUnsupportedTaskTypeError",
     "NoResultError",
     "PaymentRequiredError",
+    "RawResponse",
     "RequestDeadlineExceededError",
     "ResearchTask",
     "ResearchTaskInput",

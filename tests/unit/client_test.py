@@ -2354,3 +2354,119 @@ async def test_x402_retry_preserves_custom_headers_async(
         "X-Request-Id": "req-123",
         "X-Payment": "signed",
     }
+
+
+def test_with_raw_response_search_and_fetch(
+    mocker: MockerFixture,
+    client: linkup.Client,
+) -> None:
+    mocker.patch(
+        "httpx.Client.request",
+        side_effect=[
+            Response(
+                status_code=200,
+                content=b'{"results": []}',
+                headers={"X-Request-Id": "req-search-1", "Content-Type": "application/json"},
+            ),
+            Response(
+                status_code=200,
+                content=b'{"markdown": "# Hello", "favicon": "https://example.com/favicon.ico"}',
+                headers={"X-Request-Id": "req-fetch-1"},
+            ),
+        ],
+    )
+
+    raw_search = client.with_raw_response.search(
+        query="hello",
+        depth="flash",
+        output_type="searchResults",
+    )
+    assert isinstance(raw_search, linkup.LinkupRawResponse)
+    assert raw_search.data == linkup.LinkupSearchResults(results=[])
+    assert raw_search.headers["x-request-id"] == "req-search-1"
+    assert raw_search.status_code == 200
+
+    raw_fetch = client.with_raw_response.fetch(url="https://example.com")
+    assert raw_fetch.data.markdown == "# Hello"
+    assert raw_fetch.headers["x-request-id"] == "req-fetch-1"
+    assert raw_fetch.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_with_raw_response_async_search_and_fetch(
+    mocker: MockerFixture,
+    client: linkup.Client,
+) -> None:
+    mocker.patch(
+        "httpx.AsyncClient.request",
+        side_effect=[
+            Response(
+                status_code=200,
+                content=b'{"results": []}',
+                headers={"X-Request-Id": "req-async-search-1"},
+            ),
+            Response(
+                status_code=200,
+                content=b'{"markdown": "# Async", "favicon": "https://example.com/favicon.ico"}',
+                headers={"X-Request-Id": "req-async-fetch-1"},
+            ),
+        ],
+    )
+
+    raw_search = await client.with_raw_response.async_search(
+        query="hello",
+        depth="flash",
+        output_type="searchResults",
+    )
+    assert raw_search.headers["x-request-id"] == "req-async-search-1"
+    assert raw_search.data == linkup.LinkupSearchResults(results=[])
+
+    raw_fetch = await client.with_raw_response.async_fetch(url="https://example.com")
+    assert raw_fetch.headers["x-request-id"] == "req-async-fetch-1"
+    assert raw_fetch.data.markdown == "# Async"
+
+
+def test_error_preserves_response_headers(
+    mocker: MockerFixture,
+    client: linkup.Client,
+) -> None:
+    mocker.patch(
+        "httpx.Client.request",
+        return_value=Response(
+            status_code=400,
+            content=b'{"error": {"code": "FETCH_ERROR", "message": "Blocked"}}',
+            headers={"X-Request-Id": "req-err-42"},
+        ),
+    )
+
+    with pytest.raises(linkup.LinkupFailedFetchError) as exc_info:
+        client.fetch(url="https://example.com")
+
+    assert isinstance(exc_info.value, linkup.LinkupError)
+    assert exc_info.value.headers["x-request-id"] == "req-err-42"
+
+
+def test_x402_signing_error_preserves_response_headers(
+    mocker: MockerFixture,
+    x402_client: linkup.Client,
+    mock_x402_signer: MagicMock,
+) -> None:
+    mock_x402_signer.create_payment_headers.side_effect = RuntimeError("wallet locked")
+    mocker.patch(
+        "httpx.Client.request",
+        return_value=Response(
+            status_code=402,
+            content=_402_BODY,
+            headers=[
+                ("X-Request-Id", "req-402-err"),
+                ("Set-Cookie", "a=1"),
+                ("Set-Cookie", "b=2"),
+            ],
+        ),
+    )
+
+    with pytest.raises(linkup.LinkupPaymentRequiredError) as exc_info:
+        x402_client.search(query="q", depth="flash", output_type="searchResults")
+
+    assert exc_info.value.headers["x-request-id"] == "req-402-err"
+    assert exc_info.value.headers.get_list("set-cookie") == ["a=1", "b=2"]
