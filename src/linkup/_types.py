@@ -2,10 +2,31 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date
-from typing import Any, Literal, TypeAlias
+from typing import TYPE_CHECKING, Any, Generic, Literal, TypeAlias, TypeVar
 
 import pydantic
+
+if TYPE_CHECKING:
+    import httpx
+
+T = TypeVar("T")
+
+
+@dataclass(frozen=True)
+class LinkupRawResponse(Generic[T]):
+    """Raw HTTP response wrapper including parsed data and response headers.
+
+    Attributes:
+        data: The parsed response payload.
+        headers: Case-insensitive HTTP response headers preserving repeated values.
+        status_code: The HTTP status code returned by the API.
+    """
+
+    data: T
+    headers: httpx.Headers
+    status_code: int
 
 
 class _LinkupBaseModel(pydantic.BaseModel):
